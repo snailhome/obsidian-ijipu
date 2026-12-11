@@ -28,8 +28,15 @@ export interface PlaybackClockOptions {
 }
 
 export interface PlaybackClock {
-  /** 开始（从当前位置） */
-  start(): void
+  /**
+   * 开始（从当前位置）。
+   *
+   * `atMs` 可传**负值**（adj1326）：音频调度有 200ms 准备期（`schedulePlay` 的 `firstDelayMs`），
+   * 视觉时钟必须和音频**同一个时间原点**——从 `-200` 起走，走满 200ms 才到 0，
+   * 于是 `onTick` 收到 `-200 … -1` 的"准备期"读数，色块/球停在第一个音之前，不会抢跑。
+   * 0 及正数照旧（= 从该时间轴位置开始）。
+   */
+  start(atMs?: number): void
   /** 暂停；返回暂停处的时间轴位置 */
   pause(): number
   /** 继续（从暂停处） */
@@ -112,9 +119,10 @@ export function createPlaybackClock(opts: PlaybackClockOptions = {}): PlaybackCl
   }
 
   return {
-    start(): void {
+    start(atMs = 0): void {
       ended = false
-      base = 0
+      // adj1326：允许负起点（见接口注释）；`NaN` 等异常按 0 处理，避免整个时间轴变成 NaN
+      base = Number.isFinite(atMs) ? atMs : 0
       run()
     },
     pause(): number {

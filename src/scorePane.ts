@@ -38,7 +38,30 @@ import { renderScoreFull, playScore, type PlayheadSeg } from './render'
 import { overlayAssetsFor } from './overlayAssets'
 // adj758（清单 B1）：色块的分组/定位/配色来自 **引擎**（应用与插件共用一份；此处只做绘制）
 // adj764（清单 B6）：时间轴推进用引擎时钟（与应用共用"推进/暂停续播/取消/到点一次"的语义）
-import { createPlaybackClock, instrumentColorMap, playheadBaseOf, playheadPosIn, trackKeysOf, type PlayheadPos } from '@ijipu/engine'
+import {
+  createPlaybackClock,
+  instrumentColorMap,
+  playheadBaseOf,
+  playheadBlockFill,
+  playheadBlockRing,
+  playheadPosIn,
+  trackKeysOf,
+  PLAYHEAD_BLOCK_RADIUS,
+  // adj1326（用户 2026-12-11「几子项目试听效果统一」）：跳跳球与色块视觉口径同源
+  ballAnchorsOf,
+  ballAt,
+  beatPhaseOf,
+  BALL_LANDING_TIMING,
+  BALL_LEAD_MS,
+  BALL_SQUASH_X,
+  BALL_SQUASH_Y,
+  PLAYHEAD_BALL_GLOW_COLOR,
+  PLAYHEAD_BALL_GLOW_OPACITY,
+  PLAYHEAD_BALL_GRADIENT,
+  PLAYHEAD_BALL_RADIUS_RATIO,
+  type BallAnchor,
+  type PlayheadPos,
+} from '@ijipu/engine'
 // adj863（T-3 定稿）：**范围**（整页 / 墨迹 ± 每边 N px）的唯一实现在引擎 —— 谱面视图的墨迹裁剪与
 // 导出/复制的画布口径都消费它（本文件不再自带 `PAD = 2` 或退化闸的第二份副本）
 import { rangeBox, minInkFor, RANGE_PAD_DEFAULT } from '@ijipu/engine'
@@ -1754,7 +1777,13 @@ toolbar.dataset.ijipuPane = String(paneId)
     // 值只可能来自「插件设置」或「源内 # jps-config」两种来源（后者在「⚙ 设置」对话框里列出自带项）。
 
     // —— 试听（播放/停止 + RAF 驱动色块跟随，与 iJipu 一致）——
-    let playing: { cancel: () => void; totalMs: number; track: PlayheadSeg[] } | null = null
+    let playing: {
+      cancel: () => void
+      totalMs: number
+      track: PlayheadSeg[]
+      beatMs: number
+      barStartsMs: number[]
+    } | null = null
     // 试听按钮：图标 + 文字（窄容器里文字由 @container 规则隐藏，只留图标）
     const playBtn = toolbar.createEl('button', { cls: 'ijipu-play' })
     // adj862：工具条槽位标记（顺序契约见 `scoreMenu.ts` 的 SCORE_TOOLBAR_SLOTS；冒烟按它核对顺序）
@@ -1775,6 +1804,113 @@ toolbar.dataset.ijipuPane = String(paneId)
       for (const svgEl of svgEls) svgEl.querySelectorAll('.ijipu-play-block').forEach((el) => el.remove())
     }
 
+    /**
+     * adj1326（用户 2026-12-11「几子项目的试听效果统一」）：**跳跳球**。
+     *
+     * 应用从 `adj1047` 起试听就有球，插件一直没有 —— 同一份谱在插件里只有色块在动。
+     * 这里按应用/出片同一条口径补上，三件事全部来自引擎、插件只负责画：
+     *  · 落点表 `ballAnchorsOf`（全曲、跨页、只取主声部）；
+     *  · 轨迹 `ballAt`（同一套抛物线 + 落地时序 `BALL_LANDING_TIMING` + 提前量 `BALL_LEAD_MS`）；
+     *  · 视觉 `PLAYHEAD_BALL_*`（径向渐变球、外发光、落地压扁）。
+     *
+     * 每页一个 `<g>`（光晕 + 本体 + 高光三颗圆，渐变 def 也建在本页，避免跨 SVG 引用）；
+     * 跨页飞行时只显示**起飞页**那颗（`BallPos.pageIndex`），落地那拍换到下一页。
+     */
+    const ballLayer = (() => {
+      const groups: { g: SVGGElement; halo: SVGCircleElement; body: SVGCircleElement; hi: SVGCircleElement }[] = []
+      const clear = (): void => {
+        for (const item of groups) item.g.remove()
+        groups.length = 0
+      }
+      const build = (): void => {
+        clear()
+        svgEls.forEach((svgEl, pageIndex) => {
+          const defs = createSvg('defs')
+          const grad = createSvg('radialGradient')
+          const gid = `ijipu-play-ball-grad-${pageIndex}`
+          grad.setAttribute('id', gid)
+          grad.setAttribute('cx', String(PLAYHEAD_BALL_GRADIENT.centerX))
+          grad.setAttribute('cy', String(PLAYHEAD_BALL_GRADIENT.centerY))
+          // CSS `radial-gradient(circle …)` 的默认半径约等于 0.7 倍直径；SVG 用 0.58 观感最接近
+          grad.setAttribute('r', '0.58')
+          const stops: [string, string][] = [
+            ['0', PLAYHEAD_BALL_GRADIENT.inner],
+            [String(PLAYHEAD_BALL_GRADIENT.outerStop), PLAYHEAD_BALL_GRADIENT.outer],
+            ['1', PLAYHEAD_BALL_GRADIENT.outer],
+          ]
+          for (const [off, color] of stops) {
+            const stop = createSvg('stop')
+            stop.setAttribute('offset', off)
+            stop.setAttribute('stop-color', color)
+            grad.appendChild(stop)
+          }
+          defs.appendChild(grad)
+          svgEl.appendChild(defs)
+          const g = createSvg('g') as SVGGElement
+          g.setAttribute('class', 'ijipu-play-ball')
+          g.setAttribute('display', 'none')
+          const halo = createSvg('circle') as SVGCircleElement
+          halo.setAttribute('fill', PLAYHEAD_BALL_GLOW_COLOR)
+          halo.setAttribute('opacity', String(PLAYHEAD_BALL_GLOW_OPACITY * 0.45))
+          const body = createSvg('circle') as SVGCircleElement
+          body.setAttribute('fill', `url(#${gid})`)
+          const hi = createSvg('circle') as SVGCircleElement
+          hi.setAttribute('fill', '#ffffff')
+          hi.setAttribute('opacity', '0.85')
+          g.appendChild(halo)
+          g.appendChild(body)
+          g.appendChild(hi)
+          svgEl.appendChild(g)
+          groups.push({ g, halo, body, hi })
+        })
+      }
+      const update = (bp: ReturnType<typeof ballAt>, offsets: readonly number[], noteSize: number): void => {
+        const rad = noteSize * PLAYHEAD_BALL_RADIUS_RATIO
+        groups.forEach((item, pageIndex) => {
+          if (!bp || (bp.pageIndex !== undefined && bp.pageIndex !== pageIndex)) {
+            item.g.setAttribute('display', 'none')
+            return
+          }
+          item.g.removeAttribute('display')
+          // `bp.y` 是统一纵坐标；减掉本页页顶才是本页内的位置（跨页飞行时会小于 0 / 大于页高）
+          const bottom = bp.y - (offsets[pageIndex] ?? 0)
+          const sq = bp.squash ?? 0
+          const sx = 1 + BALL_SQUASH_X * sq
+          const sy = 1 - BALL_SQUASH_Y * sq
+          // 以**球底**为不动点压扁（与应用 / 出片同口径）
+          item.g.setAttribute(
+            'transform',
+            `translate(${bp.x} ${bottom}) scale(${sx} ${sy}) translate(${-bp.x} ${-bottom})`,
+          )
+          item.halo.setAttribute('cx', String(bp.x))
+          item.halo.setAttribute('cy', String(bottom - rad))
+          item.halo.setAttribute('r', String(rad * 1.6))
+          item.body.setAttribute('cx', String(bp.x))
+          item.body.setAttribute('cy', String(bottom - rad))
+          item.body.setAttribute('r', String(rad))
+          item.hi.setAttribute('cx', String(bp.x - rad * 0.3))
+          item.hi.setAttribute('cy', String(bottom - rad * 1.4))
+          item.hi.setAttribute('r', String(rad * 0.34))
+        })
+      }
+      return { build, clear, update }
+    })()
+
+    /** 各页页顶在统一纵坐标里的偏移（跨页飞行要用；页高取 SVG 的 viewBox 高） */
+    const pageOffsetsOf = (): number[] => {
+      const out: number[] = []
+      let acc = 0
+      for (const svgEl of svgEls) {
+        out.push(acc)
+        acc += svgEl.viewBox?.baseVal?.height ?? 0
+      }
+      return out
+    }
+    let ballOffsets: number[] = []
+    let ballAnchors: BallAnchor[] = []
+    let ballBars: number[] = []
+    let ballBeatMs = 0
+
     /** 与 iJipu PreviewPane.playheadPosOf 完全一致：按拍段定位整曲行色块（每组独立；多声部各行） */
 
     /**
@@ -1792,8 +1928,11 @@ toolbar.dataset.ijipuPane = String(paneId)
       rect.setAttribute('width', String(Math.max(1, pos.width)))
       rect.setAttribute('y', String(pos.yTop))
       rect.setAttribute('height', String(Math.max(1, pos.yBottom - pos.yTop)))
-      rect.setAttribute('fill', `${color}0.32)`)
-      rect.setAttribute('stroke', `${color}0.5)`)
+      // adj1326：圆角/透明度/描边与应用、出片同源（引擎 `playheadLook`）
+      rect.setAttribute('rx', String(PLAYHEAD_BLOCK_RADIUS))
+      rect.setAttribute('ry', String(PLAYHEAD_BLOCK_RADIUS))
+      rect.setAttribute('fill', playheadBlockFill(color))
+      rect.setAttribute('stroke', playheadBlockRing(color))
       rect.setAttribute('stroke-width', '1')
       svgEl.appendChild(rect)
     }
@@ -1807,7 +1946,9 @@ toolbar.dataset.ijipuPane = String(paneId)
      */
     const clock = createPlaybackClock({
       onTick: (ms) => {
-        const currentMs = ms - PLAY_START_DELAY_MS
+        // adj1326：`start(-PLAY_START_DELAY_MS)` 之后，`ms` 本身就是**原时间轴**位置
+        // （准备期为负数、到 0 才是第一个音），不再在这里减一次 —— 与应用同一口径。
+        const currentMs = ms
         const noteSize = cfg.note_size ?? 13
         const track = playing?.track ?? []
         clearPlayBlock()
@@ -1823,9 +1964,28 @@ toolbar.dataset.ijipuPane = String(paneId)
             if (pos) addBlock(pageIndex, pos, colorMap)
           }
         }
+        // adj1326：跳跳球——与应用同一条口径（拍网格优先用小节起点；没有才退回相位投票）
+        if (ballBeatMs > 0 && ballAnchors.length > 0) {
+          const anchorMs = ballBars.length > 0 ? 0 : beatPhaseOf(ballAnchors, ballBeatMs)
+          const bp = ballAt(
+            ballAnchors,
+            currentMs,
+            ballBeatMs,
+            anchorMs,
+            noteSize * 3.2,
+            ballBars,
+            BALL_LANDING_TIMING,
+            BALL_LEAD_MS,
+          )
+          ballLayer.update(bp, ballOffsets, noteSize)
+        }
       },
       onEnd: () => {
         clearPlayBlock()
+        ballLayer.clear()
+        ballAnchors = []
+        ballBeatMs = 0
+        ballBars = []
         playing = null
         setPlayState(false)
         plugin.unregisterPlay(stopPlayFn)
@@ -1837,6 +1997,10 @@ toolbar.dataset.ijipuPane = String(paneId)
       playing = null
       clock.cancel()
       clearPlayBlock()
+      ballLayer.clear()
+      ballAnchors = []
+      ballBeatMs = 0
+      ballBars = []
       setPlayState(false)
       plugin.unregisterPlay(stopPlayFn)
     }
@@ -1861,7 +2025,15 @@ toolbar.dataset.ijipuPane = String(paneId)
           }
           playing = r
           setPlayState(true)
-          clock.start()
+          // adj1326：落点表按"这一次播放"的轨道建一次（逐帧重建代价大）
+          ballOffsets = pageOffsetsOf()
+          ballAnchors = ballAnchorsOf(r.track, ballOffsets, cfg.note_size ?? 13)
+          ballBars = r.barStartsMs
+          ballBeatMs = r.beatMs
+          ballLayer.build()
+          // adj1326：音频从 `+PLAY_START_DELAY_MS` 才开始响（`schedulePlay(..., 200)`），
+          // 视觉时钟也从 -200 起走 —— 同一时间原点，球不会抢在声音前面 200ms。
+          clock.start(-PLAY_START_DELAY_MS)
           plugin.registerPlay(stopPlayFn)
         })
         .catch((e) => {

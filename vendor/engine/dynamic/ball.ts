@@ -26,6 +26,8 @@
  * 所以这些大跳跃天然只占**跳跃前一拍**；其余地方一拍只走一格。
  */
 
+import { trackKeysOf, type PlayheadSegAt } from '../playback/playhead'
+
 /** 一个落点：那一拍开始时色块的位置 */
 export interface BallAnchor {
   t0: number
@@ -531,4 +533,44 @@ export function primaryVoiceOf(
     if (it.voice < best) best = it.voice
   }
   return Number.isFinite(best) ? best : 1
+}
+
+/**
+ * adj1326（用户 2026-12-11「试听效果统一」）：由色块轨道建**全曲落点表**（`ballAt` 的 `anchors`）。
+ *
+ * 为什么放进引擎：这份"只取主声部、按 `yTopMin` 定上沿、跨页加页偏移"的规则此前只写在
+ * 应用 `PreviewPane` 的 `useMemo` 里，Obsidian 插件根本没有跳跳球 —— 用户要求"几子项目统一"，
+ * 所以落点表也必须同源，不允许各写一遍（否则迟早像色块那样漂移）。
+ *
+ * @param pageOffsets 各页页顶在**统一纵向坐标**里的偏移（`[0, h0+gap, …]`）。单页传 `[0]`；
+ *   跨页飞行靠它把下一页的 `top` 换算到同一坐标系（`ballAt` 返回的 `pageIndex` 指"从哪页起飞"）。
+ * @param noteSize 字号（缺 `yTopMin` 时按单声部默认公式 `y − 1.6×字号` 顶上沿）
+ */
+export function ballAnchorsOf(
+  track: PlayheadSegAt[],
+  pageOffsets: readonly number[],
+  noteSize: number,
+): BallAnchor[] {
+  const ballVoice = primaryVoiceOf(track)
+  const out: BallAnchor[] = []
+  for (const [, segs] of trackKeysOf(track)) {
+    for (const s of segs) {
+      // 只落在**主声部角色**上（accomp/second 是段层伴奏，球不该跳过去）
+      if (s.playVoice !== undefined && s.playVoice !== 'main') continue
+      if (s.voice !== ballVoice) continue
+      if (s.durationMs <= 0) continue
+      const off = pageOffsets[s.pageIndex] ?? 0
+      out.push({
+        t0: s.atMs,
+        t1: s.atMs + s.durationMs,
+        cx: s.x + s.width / 2,
+        top: (s.yTopMin ?? s.y - noteSize * 1.6) + off,
+        x: s.x,
+        w: s.width,
+        pageIndex: s.pageIndex,
+      })
+    }
+  }
+  out.sort((a, b) => a.t0 - b.t0)
+  return out
 }

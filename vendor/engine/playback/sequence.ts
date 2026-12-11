@@ -951,8 +951,16 @@ function buildPlayheadSegs(
   }
   const segs = plc.segments ?? []
   const right = endX ?? (plc.rightX ?? (plc.x + plc.width))
+  /**
+   * adj1326：色块左界也按**墨迹**——时值优先路径把数字**居中**在时值段里，段起点（`blk.x`）
+   * 可能比数字/前倚音的墨迹左缘还靠左（实测 `6[5/]` 段起点 175.7、倚音左缘 220.9）。
+   * 色块若从段起点起画，就会盖住前一个音的墨迹、且看起来"提前亮了"。
+   * 空间优先路径 `inkLeftX === 段起点`，这里不产生任何位移。
+   */
+  const inkLeft = plc.inkLeftX
   if (segs.length === 0) {
-    return [{ beat: startBeat, beats: plc.duration, x: plc.x, width: Math.max(0, right - plc.x), ...base }]
+    const x0 = inkLeft ?? plc.x
+    return [{ beat: startBeat, beats: plc.duration, x: x0, width: Math.max(0, right - x0), ...base }]
   }
   // 先分块（dot 并入前一个主音符块；aug/纯 note 各自成块）
   const blocks: { x: number; beats: number; dot: boolean }[] = []
@@ -973,7 +981,7 @@ function buildPlayheadSegs(
     // 音符**左对齐**，重叠区首个音与主旋律对应音本来就对齐，色块从它起步最自然；
     // （右端仍然外扩到段层右界：`&ykh`/右括号是**无时值占宽元素**，末音的色块要覆盖到界。）
     // 注：`bounds.left` 保留在类型里但**不再用于外扩左端**（adj442 首版做了左端外扩，观感不对）。
-    const bx = blk.x
+    const bx = i === 0 ? (inkLeft ?? blk.x) : blk.x
     out.push({ beat: acc, beats: blk.beats, x: bx, width: Math.max(0, x1 - bx), ...base })
     acc += blk.beats
   }
@@ -1168,7 +1176,8 @@ export function buildPlaySequence(
          * ```
          * 于是同拍位上下两块宽度差 4px（用户截图所见）。
          *
-         * 改法：**非末音**用"下一个同声部音的**格起点** `x`"；**末音**才用 `max(n.x+n.width, n.rightX)`
+         * 改法：**非末音**用"下一个同声部音的**墨迹左缘** `m.inkLeftX ?? m.x`"（adj1326 起，
+         * 原来取格起点 `m.x` 会把下一拍的倚音/角标/滑音盖住）；**末音**才用 `max(n.x+n.width, n.rightX)`
          * （末音没有"下一个"，且 `adj374` 要求色块**盖住末格增时线** ⇒ 必须含 `rightX`）。
          *
          * ⚠ `nextSameVoiceX` 必须**先**算（原来在 `own` 之后），下面按时间取"下一个同声部音"。
@@ -1178,8 +1187,14 @@ export function buildPlaySequence(
          * 纵向并排，按 x 取会把"和弦里的兄弟音"当成"下一个音"（实测茉莉花首拍就有 5 个音的 x 相差 0.5px）。
          * 判据用 `(barIndex, beatPos)`（行内小节序 + 小节内拍位）——同拍即同时。
          *
-         * adj905c：这里取**格起点 `m.x`**（原来用 `m.inkLeftX ?? m.x` 是墨迹口径）——
-         * 用户口径是"下一**时值**的左边界"，指的就是格起点。
+         * adj1326（用户口径）：下一时值的左边界取**它自己的墨迹左缘** `m.inkLeftX ?? m.x`，
+         * 不是格起点 `m.x` —— 下一拍带前倚音/变音角标/滑音时，这些记号画在数字**左侧**，
+         * 上一拍的色块必须停在它们左边。例：`36[5/]` 的 `3` 色块右界 = 前倚音 `5` 的墨迹左缘，
+         * 而不是主音符 `6` 的数字左缘（用户 2026-12-11 实报：色块把倚音整个盖住了）。
+         *
+         * ⚠ 这条与 adj905c 的"格起点"相反，是有意的：`m.inkLeftX` 在**无左伸记号时恒等于 `m.x`**，
+         * 所以普通音符不受影响；只有带倚音/角标/滑音时才收窄，且与本拍自己的色块左缘
+         * (`segments[0].x` = 同一 `inkLeftX`) 首尾相接，不会出现空档。
          */
         let nextSameVoiceX: number | undefined
         /**
@@ -1192,7 +1207,7 @@ export function buildPlaySequence(
           m.barIndex === n.barIndex && Math.abs(m.beatPos - nEndBeat) < 1e-6
         for (const m of sorted) {
           if (m === n || m.id.voice !== n.id.voice || !isNextBeat(m)) continue
-          const left = m.x
+          const left = m.inkLeftX ?? m.x
           if (nextSameVoiceX === undefined || left < nextSameVoiceX) nextSameVoiceX = left
         }
         /**
@@ -1224,7 +1239,7 @@ export function buildPlaySequence(
          */
         /**
          * ⚠ `nextSameVoiceX` 已在上面算好（adj905c 把它提前到 `own` 之前）——
-         * 那里用的是**格起点 `m.x`**，不再重复计算。
+         * 那里用的是**下一时值的墨迹左缘 `m.inkLeftX ?? m.x`**（adj1326），不再重复计算。
          */
         let limit = Number.POSITIVE_INFINITY
         for (const br of byGroupBrackets.get(`${n.id.page}|${n.id.group}`) ?? []) {

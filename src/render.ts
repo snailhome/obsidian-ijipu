@@ -187,7 +187,7 @@ export async function playScore(
   source: string,
   pageConfig: PageConfig = defaultPageConfig,
   opts?: { hqVoice?: number | null; workletUrl?: string; bankFiles?: BankFileStore | null },
-): Promise<{ cancel: () => void; totalMs: number; track: PlayheadSeg[] } | null> {
+): Promise<{ cancel: () => void; totalMs: number; track: PlayheadSeg[]; beatMs: number; barStartsMs: number[] } | null> {
   const parsed = parseJps(source)
   // adj394：只有 error 级才阻断试听；warning（如渐强/渐弱写得不够完整）照常播放
   const fatal = parsed.errors.filter((e) => e.severity === 'error')
@@ -234,5 +234,7 @@ export async function playScore(
       ...(s.gain !== undefined ? { gain: s.gain } : {}),
     })),
   )
-  return { ...control, track }
+  // adj1326（试听效果统一）：跳跳球需要拍长与小节起点——与应用 `playheadBarStartsMs` 同一份数据
+  // （`buildPlaySequence` 的 `barStartsMs` 是**展开后逐遍**的小节起点，末尾一条是「曲末」）。
+  return { ...control, track, beatMs, barStartsMs: seq.barStartsMs ?? [] }
 }

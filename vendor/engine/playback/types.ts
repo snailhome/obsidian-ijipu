@@ -23,6 +23,17 @@ export interface AudioBackend {
     opts?: { keepInstrument?: boolean },
   ): void | Promise<void>
   stop(): void
+  /**
+   * adj1326（可选）：后端自己的**音频时钟**读数（毫秒）。
+   *
+   * 试听时色块/跳跳球必须跟着**真正在响的那一刻**走。旧口径用 `performance.now()` 当时间源，
+   * 与 `AudioContext.currentTime` 是两个独立时钟：起播时 `ctx.resume()`/采样加载会让音频晚几十毫秒，
+   * 长曲子里两者的晶振偏差还会累积 ⇒ 球先落、声音后到（用户 2026-12-11 实报 cp 比 jp 准）。
+   *
+   * 返回 `null` 表示"此刻没有可用的音频时钟"（还没 `ready()` / 已 `dispose()`），
+   * 调用方应退回 `performance.now()`。**可选**：不实现的后端保持旧行为。
+   */
+  audioNowMs?(): number | null
   /** 释放资源 */
   dispose(): void
 }

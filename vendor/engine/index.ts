@@ -74,6 +74,20 @@ export {
   playheadPosIn,
 } from './playback/playhead'
 export type { PlayheadPos, PlayheadSegAt } from './playback/playhead'
+// adj1326：试听「色块 + 跳跳球」的视觉口径（圆角/透明度/立体球）——应用、出片、插件共用
+export {
+  PLAYHEAD_BLOCK_RADIUS,
+  PLAYHEAD_BLOCK_FILL_ALPHA,
+  PLAYHEAD_BLOCK_RING_ALPHA,
+  PLAYHEAD_BALL_RADIUS_RATIO,
+  PLAYHEAD_BALL_GRADIENT,
+  PLAYHEAD_BALL_GLOW,
+  PLAYHEAD_BALL_GLOW_COLOR,
+  PLAYHEAD_BALL_GLOW_OPACITY,
+  playheadBlockFill,
+  playheadBlockRing,
+  playheadBallBackground,
+} from './playback/playheadLook'
 // adj1118：伴奏对拍的纯数学（锚点 → 拍速/偏移；拍 ↔ 音频毫秒；界面/出片/命令行共用）
 export {
   fitSync,
@@ -102,6 +116,7 @@ export {
   ballAt,
   beatPhaseOf,
   primaryVoiceOf,
+  ballAnchorsOf,
   BALL_LANDING_TIMING,
   BALL_LEAD_MS,
   BALL_SQUASH_X,
