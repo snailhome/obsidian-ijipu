@@ -56,7 +56,6 @@ import {
   BALL_SQUASH_X,
   BALL_SQUASH_Y,
   PLAYHEAD_BALL_GLOW_COLOR,
-  PLAYHEAD_BALL_GLOW_OPACITY,
   PLAYHEAD_BALL_GRADIENT,
   PLAYHEAD_BALL_RADIUS_RATIO,
   type BallAnchor,
@@ -1817,7 +1816,7 @@ toolbar.dataset.ijipuPane = String(paneId)
      * 跨页飞行时只显示**起飞页**那颗（`BallPos.pageIndex`），落地那拍换到下一页。
      */
     const ballLayer = (() => {
-      const groups: { g: SVGGElement; halo: SVGCircleElement; body: SVGCircleElement; hi: SVGCircleElement }[] = []
+      const groups: { g: SVGGElement; halo: SVGCircleElement; body: SVGCircleElement }[] = []
       const clear = (): void => {
         for (const item of groups) item.g.remove()
         groups.length = 0
@@ -1845,23 +1844,38 @@ toolbar.dataset.ijipuPane = String(paneId)
             grad.appendChild(stop)
           }
           defs.appendChild(grad)
+          // adj1327（用户 2026-12-11 实报「外圈渐变效果不好」）：光晕原来是**实心圆 + 固定透明度**，
+          // 边缘是硬的，放大后像一圈贴纸；应用的 `box-shadow 0 0 10px` 是径向衰减。这里改成
+          // 同心径向渐变（边缘透明），才是"同一实现"；同时去掉额外那颗硬边白色高光点 ——
+          // 球体渐变本身已带 35%/30% 的白色高光，再加一颗就成了双高光。
+          const haloGrad = createSvg('radialGradient')
+          const hid = `ijipu-play-ball-halo-${pageIndex}`
+          haloGrad.setAttribute('id', hid)
+          const haloStops: [string, string][] = [
+            ['0', '0.7'],
+            ['0.5', '0.22'],
+            ['1', '0'],
+          ]
+          for (const [off, op] of haloStops) {
+            const stop = createSvg('stop')
+            stop.setAttribute('offset', off)
+            stop.setAttribute('stop-color', PLAYHEAD_BALL_GLOW_COLOR)
+            stop.setAttribute('stop-opacity', op)
+            haloGrad.appendChild(stop)
+          }
+          defs.appendChild(haloGrad)
           svgEl.appendChild(defs)
           const g = createSvg('g') as SVGGElement
           g.setAttribute('class', 'ijipu-play-ball')
           g.setAttribute('display', 'none')
           const halo = createSvg('circle') as SVGCircleElement
-          halo.setAttribute('fill', PLAYHEAD_BALL_GLOW_COLOR)
-          halo.setAttribute('opacity', String(PLAYHEAD_BALL_GLOW_OPACITY * 0.45))
+          halo.setAttribute('fill', `url(#${hid})`)
           const body = createSvg('circle') as SVGCircleElement
           body.setAttribute('fill', `url(#${gid})`)
-          const hi = createSvg('circle') as SVGCircleElement
-          hi.setAttribute('fill', '#ffffff')
-          hi.setAttribute('opacity', '0.85')
           g.appendChild(halo)
           g.appendChild(body)
-          g.appendChild(hi)
           svgEl.appendChild(g)
-          groups.push({ g, halo, body, hi })
+          groups.push({ g, halo, body })
         })
       }
       const update = (bp: ReturnType<typeof ballAt>, offsets: readonly number[], noteSize: number): void => {
@@ -1884,13 +1898,10 @@ toolbar.dataset.ijipuPane = String(paneId)
           )
           item.halo.setAttribute('cx', String(bp.x))
           item.halo.setAttribute('cy', String(bottom - rad))
-          item.halo.setAttribute('r', String(rad * 1.6))
+          item.halo.setAttribute('r', String(rad * 1.9))
           item.body.setAttribute('cx', String(bp.x))
           item.body.setAttribute('cy', String(bottom - rad))
           item.body.setAttribute('r', String(rad))
-          item.hi.setAttribute('cx', String(bp.x - rad * 0.3))
-          item.hi.setAttribute('cy', String(bottom - rad * 1.4))
-          item.hi.setAttribute('r', String(rad * 0.34))
         })
       }
       return { build, clear, update }
