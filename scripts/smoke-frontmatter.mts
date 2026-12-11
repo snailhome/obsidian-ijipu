@@ -3260,9 +3260,9 @@ console.log('\n[adj725] ```jps preview: 2px 留白 / 工具条在块外侧 / 源
       /attr: \{ src: jianpuLogoPng/.test(settings730) &&
       // adj1327：头部不再摆构建串（诊断默认关，不该一进来就看见调试信息）
       !settings730.includes('ijipu-settings-build') &&
-      // 版本串移到「构建信息」块，仍按应用 `APP_VERSION_FULL` 格式 + 嵌入版版本并排
-      /插件版本 v\$\{this\.plugin\.manifest\.version\}（\$\{BUILD_DATE\} @\$\{GIT_COMMIT\}）/.test(settings730) &&
-      /BUILD_DATE/.test(settings730) &&
+      // adj1331：构建信息改成"构建（含日期）@commit + 插件版本 + 嵌入版版本"三行，commit 只出现一次
+      /插件版本 v\$\{this\.plugin\.manifest\.version\}/.test(settings730) &&
+      /构建 \$\{BUILD_STAMP\} @\$\{GIT_COMMIT\}/.test(settings730) &&
       /嵌入版 iJipu：v\$\{WEBAPP_META\.appVersion\}/.test(settings730) &&
       // 图标真的在仓库里（内联的前提），且是 PNG
       existsSync('vendor/icons/Jianpu.png') &&
@@ -4275,8 +4275,8 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
    */
   const readme775 = String(readFileSync('README.md', 'utf8'))
   check('adj923 文案跟行为一致：设置与 README 都写"桌面端点开就进完整编辑器、手机端仍先给预览"',
-    /桌面端\*\*点库里打开 `\.jps` 会直接进这个完整编辑器\*\*/.test(settings775) &&
-      /手机端仍是\*\*先给谱面预览\*\*/.test(settings775) &&
+    /桌面端点库里打开 \.jps 会直接进这个完整编辑器/.test(settings775) &&
+      /手机端仍是先给谱面预览/.test(settings775) &&
       /桌面端点开就进完整编辑器/.test(readme775) &&
       /手机端先看\*\*谱面预览\*\*/.test(readme775) &&
       // 负对照①：那句过时文案不得再出现（它会让人以为"点文件只会先给预览"）。
@@ -5757,9 +5757,9 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
 
   check('adj868 设置项改名并写清两个方向：插件 → 应用（导出 PNG/MIDI/复制为图片）+ 应用 → 插件（仅供开发与将来）',
     /\.setName\('嵌入版通道（导出图片 \/ MIDI 需要）'\)/.test(set868) &&
-      /· 插件 → 应用：\*\*导出 PNG \/ 导出 MIDI \/ 复制为图片\*\*/.test(set868) &&
-      /· 应用 → 插件：能力探测与渲染（\*\*目前仅供开发与将来使用\*\*，日常用不到）/.test(set868) &&
-      /本开关\*\*会记住\*\*/.test(set868) &&
+      /· 插件 → 应用：导出 PNG 图片、导出 MIDI、复制为图片/.test(set868) &&
+      /· 应用 → 插件：能力探测与渲染（目前仅供开发与将来使用，日常用不到）/.test(set868) &&
+      /本开关会记住/.test(set868) &&
       // 负对照：旧名字与"仅本会话有效 / 重载后自动关闭"那套说法必须消失
       !/开发者：允许嵌入版调用插件能力/.test(set868) && !/仅本会话有效/.test(set868) &&
       !/重载后自动关闭/.test(set868) &&
@@ -6896,7 +6896,7 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
    *  · `scripts/settingsDomProbe.ts` = 动作（建页 → 点页签 → 按 DOM 顺序取名与子元素）。
    * 起不来浏览器（没装 Chrome/Edge）⇒ **跳过并说明**；打包失败 / 量不出结果 ⇒ **判红**（那是我们自己的问题）。
    */
-  type Row922 = { tab: string; buttons: string[]; panelChildren: string[]; itemCount: number; names: string[]; qr: number }
+  type Row922 = { tab: string; buttons: string[]; panelChildren: string[]; itemCount: number; names: string[]; descs: string[]; qr: number }
   /** adj1327：夹具现在一次输出两套 —— 开关关着（默认）与开着 */
   type Probe922Rows = {
     default: Row922[]
@@ -7138,6 +7138,50 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
   )
   check('adj922 实测两个方向都查过：「诊断」页签没有混进别人的 item，「嵌入版」页签也没有反向混入（含"诊断 ↔ 说明"一对）',
     c922f, d922f)
+
+  /**
+   * adj1331（用户 2026-12-11「重新梳理核查一下设置里的内容，勘误补缺」「`**嵌入版 iJipu**` 这类直显的也一并处理」）：
+   *
+   * Obsidian 的设置页**不渲染 Markdown** —— `setName`/`setDesc` 的文字原样显示，所以文案里写
+   * `**加粗**`、反引号、三反引号都会被用户当正文看到（用户截图就是这么暴露的）。
+   * 这里量的是**渲染后的文字**（`descs`），不是源码里"看起来有没有写"。
+   * 负对照：把任一条说明里的「默认」改回 `**默认**`，这条必红。
+   */
+  const allDescs922 = [...(lv922 ?? []), ...(lvDefault922 ?? [])].flatMap((r) => r.descs ?? [])
+  const badMark922 = allDescs922.filter((d) => /\*\*|`/.test(d))
+  const [c1331a, d1331a] = judged922(
+    lv922 !== null && badMark922.length === 0,
+    badMark922.length === 0
+      ? `扫了 ${allDescs922.length} 条说明文字，无 Markdown 记号`
+      : `仍有记号（${badMark922.length} 条）：${badMark922.slice(0, 3).join(' ｜ ').slice(0, 300)}`,
+  )
+  check('adj1331 实测（量渲染后的文字）：设置页所有说明里不再有 `**` / 反引号（Obsidian 不渲染它们，会被用户原样看到）',
+    c1331a, d1331a)
+
+  /**
+   * adj1331 勘误：音色库说明原来把 `HQ_LIBRARIES` 全表列出来、统一写"约 32 MB"——
+   * FluidR3 实际 148 MB 且没有下载源，插件试听也根本不用它（`getHqLibrary()` 固定默认音源）。
+   */
+  const bankDesc922 = allDescs922.find((d) => d.includes('试听优先用插件目录里的文件')) ?? ''
+  const [c1331b, d1331b] = judged922(
+    bankDesc922.includes('Fluid R3 等其它音源只在嵌入版里可选') &&
+      bankDesc922.includes('约 32 MB') &&
+      !bankDesc922.includes('148'),
+    bankDesc922 === '' ? '（没找到音色库说明）' : bankDesc922.replace(/\n/g, ' ⏎ ').slice(0, 260),
+  )
+  check('adj1331 实测：音色库说明只讲插件实际用的那一份（约 32 MB；FluidR3 只说"在嵌入版里可选"），不再把 148 MB 的库列成"缺了就要下"',
+    c1331b, d1331b)
+
+  /** adj1331 勘误：构建信息里 `BUILD_STAMP` 已带日期、后面又拼了一次 `（BUILD_DATE @commit）` ⇒ 日期与 commit 各出现两遍。 */
+  const buildBody922 = (lv922?.find((r) => r.tab === '诊断')?.descs ?? []).find((d) => d.includes('构建 ')) ?? ''
+  const [c1331c, d1331c] = judged922(
+    buildBody922 !== '' &&
+      buildBody922.split('插件版本').length === 2 &&
+      buildBody922.split('@').length === 2,
+    buildBody922 === '' ? '（没找到构建信息）' : buildBody922.replace(/\n/g, ' ⏎ ').slice(0, 220),
+  )
+  check('adj1331 实测：构建信息只打印一次 commit（不再「构建 … @abc」+「（… @abc）」重复），三行各司其职',
+    c1331c, d1331c)
 }
 
 /**

@@ -76,8 +76,15 @@ export function runSettingsProbe(IJipuSettingTab: SettingTabCtor): void {
     btn.click()
     return { containerEl, host }
   }
-  const measure = (tab: string, showDiagnostics: boolean): unknown => {
+  const measure = async (tab: string, showDiagnostics: boolean): Promise<unknown> => {
     const { containerEl } = buildTab(tab, showDiagnostics)
+    /**
+     * adj1331：音色库说明是**异步**填的（`readSoundfont` 之后 `setDesc`）。`display()` 里那个
+     * async IIFE 在 `await` 处让出，微任务要等本段同步代码跑完才执行 ⇒ 这里必须 `await` 一次
+     * 再量，否则量到的是「正在读取…」占位（断言"说明里写了什么"就落空了）。
+     */
+    await Promise.resolve()
+    await Promise.resolve()
     const panel = containerEl.querySelector('.ijipu-settings-panel') as HTMLElement
     const items = Array.from(panel.querySelectorAll('.setting-item')) as HTMLElement[]
     return {
@@ -89,6 +96,8 @@ export function runSettingsProbe(IJipuSettingTab: SettingTabCtor): void {
         const n = it.querySelector('.setting-item-name')
         return n ? (n.textContent ?? '') : ''
       }),
+      /** adj1331：渲染后的说明文字 —— 用来钉"不得再出现 `**` / 反引号"（Obsidian 不渲染 Markdown） */
+      descs: items.map((it) => it.querySelector('.setting-item-description')?.textContent ?? ''),
       qr: panel.querySelectorAll('.ijipu-donate-qr').length,
     }
   }
@@ -126,11 +135,16 @@ export function runSettingsProbe(IJipuSettingTab: SettingTabCtor): void {
      * adj1327：两套量法——
      *  · `default`：开关关着（默认）⇒ 按钮应只有「设置」「嵌入版」「说明」；
      *  · `diag`：开关打开 ⇒ 四页都在，原 adj922 的交叉/顺序断言继续用这一套。
+     *
+     * adj1331：音色库说明是**异步**填的（`readSoundfont` 之后 `setDesc`）⇒ 等一个宏任务再量，
+     * 否则量到的是「正在读取…」那句占位、断言"说明里写了什么"就落空了。
      */
-    out.textContent = JSON.stringify({
-      default: ['设置', '嵌入版', '说明'].map((tab) => measure(tab, false)),
-      diag: TABS.map((tab) => measure(tab, true)),
-      toggle: toggleCase(),
-    })
+    setTimeout(() => {
+      void (async () => {
+        const def = await Promise.all(['设置', '嵌入版', '说明'].map((tab) => measure(tab, false)))
+        const diag = await Promise.all(TABS.map((tab) => measure(tab, true)))
+        out.textContent = JSON.stringify({ default: def, diag, toggle: toggleCase() })
+      })()
+    }, 0)
   }
 }

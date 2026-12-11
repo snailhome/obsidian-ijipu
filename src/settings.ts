@@ -1,25 +1,21 @@
 /**
  * settings.ts — 插件设置面板（「设置 → iJipu」）
  *
- * ## adj724b（用户 2026-10 实测反馈 #3）：**只保留「嵌入版」与「说明」两页**
+ * ## 现行结构（adj1328/adj1331）
  *
- * 用户原话：「插件设置和预览设置里的设置项与嵌入版的全局、谱面设置就重复了，建议进行整合，
- * 只开一处，我的建议是保留嵌入版 iJipu 的设置，取消插件里的其它两处，以保持一致的设置习惯，
- * 也避免多处改动」。
+ * 页签：设置 │ 嵌入版 │ 说明（│ 诊断，默认隐藏，开关在「设置」页）。
+ *  · 设置：插件自己的本机偏好（导出范围 / 图片分辨率 / 音色库 / 诊断开关），**不写进谱面**；
+ *  · 嵌入版：嵌入版 iJipu 的开关、工作区、打开方式、主题跟随；
+ *  · 说明：只放说明与关于/品牌/作者信息（设置项与诊断都不在这里）。
  *
- * ⇒ 排版类（页面/字体/行距/渲染）与音色设置，**统一只在嵌入版 iJipu 里改**；
- *    本页只留"嵌入版开关 / 工作区子目录 / 主题跟随"与说明。
- *    轻量预览（`![[xx.jps]]`）因此只吃**代码默认 + 谱面内 `# jps-config`**——
- *    与项目既有口径一致（`PageConfig` 只有这两层，见 AGENTS 七）。
+ * ## 历史（保留以便追溯）
  *
- * ## 历史（保留以便追溯，勿再往这两页之外加东西）
- *
- * adj631 曾把设置拆成多页签（页面/字体/行距/渲染/音色库/说明），`renderGroup` 负责前四页、
- * `renderSoundbank`/`renderVoiceList` 负责音色库；这三块已随本次整合**删除**。
- * 设置项定义与控件构建仍由 `defs.ts` 统一提供（谱面设置对话框与 frontmatter 模板共用一份）。
+ * adj724b 曾把设置压到「嵌入版」「说明」两页（当时排版/音色统一只在嵌入版里改）；
+ * adj1327 把诊断集中到默认隐藏的「诊断」页；adj1328 新增「设置」页；adj1329 把音色库导入移进来；
+ * adj1331 按用户「勘误补缺」重写了文案（Obsidian 不渲染 Markdown，去掉 `**`/反引号、修正路径与数字）。
  */
 import { App, Notice, PluginSettingTab, Setting } from 'obsidian'
-import { BUILD_DATE, BUILD_STAMP, GIT_COMMIT } from './gen/buildInfo'
+import { BUILD_STAMP, GIT_COMMIT } from './gen/buildInfo'
 // adj741：音色库入口要列出内置音源库（与应用「音色库」同一份清单）
 import { HQ_LIBRARIES } from './soundbank'
 // adj739：嵌入版应用的版本（设置页头部与插件版本并排显示，见 renderHeader）
@@ -180,6 +176,17 @@ export class IJipuSettingTab extends PluginSettingTab {
    */
   private renderSettings(host: HTMLElement): void {
     /**
+     * adj1331（用户 2026-12-11：「重新梳理核查一下设置里的内容，勘误补缺」「**嵌入版 iJipu** 这类直显的也一并处理」）：
+     *
+     * 本页几项都是**本机偏好**（L1），只影响插件里的预览 / 导出，**不写进谱面**；谱面排版仍在谱面里改。
+     * 这一句以前没写，用户容易以为改这里会动到 `.jps` 源码。
+     */
+    const intro = host.createDiv({ cls: 'ijipu-settings-note' })
+    intro.setText(
+      '这一页是插件自己的偏好：只影响本插件里的谱面预览与导出，不会写进 .jps 源码；' +
+        '谱面排版请到嵌入版的顶栏「菜单 → 谱面设置…」里改（会写进谱面，跟着谱走）。',
+    )
+    /**
      * adj1327（用户 2026-12-11 要求）：**诊断信息默认不显示**。
      *
      * 原来是「截图/反馈时请附上构建信息」一行（构建串直接摆在说明页里）。现在诊断整块可藏：
@@ -217,10 +224,10 @@ export class IJipuSettingTab extends PluginSettingTab {
     new Setting(host)
       .setName('导出范围（导出 / 复制时的画布口径）')
       .setDesc(
-        '「跟随视图」（默认）= 与当前显示模式一致（谱面模式 ⇒ 按谱面、整页/满宽 ⇒ 按整页）；' +
-          '「导出页面」= 整页 + 四周留白；「导出谱面」= **墨迹包围盒 + 每边 2px**（不保留页宽）。\n' +
-          '与 `⋯ 更多 → 导出范围` 是**同一个值**。选「导出谱面」时，需要先在预览里显示过这份谱' +
-          '（面板会实测墨迹盒）；量不到时会明确报错而不是猜一个尺寸。',
+        '「跟随视图」（默认）= 与当前显示模式一致：谱面模式按谱面、整页/满宽按整页；' +
+          '「导出页面」= 整页 + 四周留白；「导出谱面」= 墨迹包围盒 + 每边 2px（不保留页宽）。\n' +
+          '与预览工具条「⋯ 更多 → 导出范围」是同一个值。选「导出谱面」时，需要先在预览里显示过这份谱' +
+          '（面板会实测墨迹盒）；量不到时会明确报错，不会猜一个尺寸。',
       )
       .addDropdown((dd) => {
         dd.addOption('view', '跟随视图（与当前显示模式一致，默认）')
@@ -242,10 +249,10 @@ export class IJipuSettingTab extends PluginSettingTab {
     new Setting(host)
       .setName('图片分辨率（复制图片 / 保存为 PNG）')
       .setDesc(
-        '`1×` = 72 DPI（体积最小，只够屏幕看）；`2×` = 144 DPI（**默认**，常见文档插图足够清晰）；' +
-          '`4×` = 288 DPI（最清晰、体积最大）。\n' +
-          '与 `⋯ 更多 → 分辨率` 是**同一个值**。只作用于**位图**出口（「复制图片」「保存为 PNG」）；' +
-          '「复制 SVG 文本」「保存为 SVG」是**矢量**，不受分辨率影响。',
+        '1× = 72 DPI（体积最小，只够屏幕看）；2× = 144 DPI（默认，常见文档插图足够清晰）；' +
+          '4× = 288 DPI（最清晰、体积最大）。\n' +
+          '与预览工具条「⋯ 更多 → 分辨率」是同一个值。只作用于位图出口（「复制图片」「保存为 PNG」）；' +
+          '「复制 SVG 文本」「保存为 SVG」是矢量，不受分辨率影响。',
       )
       .addDropdown((dd) => {
         dd.addOption('1', '1×（72 DPI）')
@@ -270,17 +277,24 @@ export class IJipuSettingTab extends PluginSettingTab {
      * 所以按 `vault.configDir` 的实际值拼出来。
      */
     const bankDirHint = `${this.app.vault.configDir}/plugins/${this.plugin.manifest.id}/soundfonts/<id>.sf2`
+    /**
+     * adj1331（用户 2026-12-11「勘误补缺」）：这里只讲**插件自己真正用的那一份**。
+     * 原来把 `HQ_LIBRARIES` 全表列出来、还统一写"约 32 MB"——FluidR3 是 148 MB 且没有下载源，
+     * 插件试听也根本不用它（`getHqLibrary()` 固定默认音源），列出来只会让用户以为缺了就要补。
+     */
+    const lib = HQ_LIBRARIES[0]
+    const libId = lib?.id ?? 'generaluser_gs'
+    const libMb = Math.round((lib?.sizeBytes ?? 0) / 1000 / 1000)
+    const bankHint =
+      `试听优先用插件目录里的文件：${bankDirHint}\n` +
+      '（顺序：插件目录文件 → 本机缓存 → 联网下载；想完全离线就先把文件导入进来。）\n\n'
     const bank = new Setting(host)
       .setName('音色库（高保真试听的音源）')
-      .setDesc(
-        `试听优先用**插件目录里的文件**：\`${bankDirHint}\`\n` +
-          '（顺序：插件目录文件 → 本机缓存 → 联网下载；想完全离线就先把文件导入进来）。\n\n' +
-          '当前：正在读取…',
-      )
+      .setDesc(`${bankHint}当前：正在读取…`)
       .addButton((b) =>
         b.setButtonText('导入 .sf2…').onClick(() => {
           void (async () => {
-            const r = await this.plugin.importSoundfont(HQ_LIBRARIES[0]?.id ?? 'generaluser_gs')
+            const r = await this.plugin.importSoundfont(libId)
             new Notice(
               r.ok
                 ? '已导入音色库文件（试听将直接用它，不再联网）'
@@ -295,20 +309,14 @@ export class IJipuSettingTab extends PluginSettingTab {
         }),
       )
     void (async () => {
-      const lines: string[] = []
-      for (const lib of HQ_LIBRARIES) {
-        const p = this.plugin.soundfontPath(lib.id)
-        const ab = await this.plugin.readSoundfont(lib.id)
-        if (ab) {
-          lines.push(`${lib.name}：已就位（${(ab.byteLength / 1024 / 1024).toFixed(1)} MB，${p}）`)
-        } else {
-          lines.push(`${lib.name}：未导入（首次试听会联网下载约 32 MB）`)
-        }
-      }
+      const ab = await this.plugin.readSoundfont(libId)
+      const now = ab
+        ? `已就位（${(ab.byteLength / 1024 / 1024).toFixed(1)} MB，${this.plugin.soundfontPath(libId)}）`
+        : `未导入（首次试听会联网下载约 ${libMb} MB）`
       bank.setDesc(
-        `试听优先用**插件目录里的文件**：\`${bankDirHint}\`\n` +
-          '（顺序：插件目录文件 → 本机缓存 → 联网下载；想完全离线就先把文件导入进来）。\n\n' +
-          `当前：\n${lines.join('\n')}`,
+        `${bankHint}当前：\n${lib?.name ?? '默认音源'}：${now}\n\n` +
+          '本插件试听固定用这一份；Fluid R3 等其它音源只在嵌入版里可选' +
+          '（嵌入版顶栏「菜单 → 全局设置…」→ 顶部「音色库」页签），不影响这里的试听。',
       )
     })()
   }
@@ -336,12 +344,12 @@ export class IJipuSettingTab extends PluginSettingTab {
     new Setting(host)
       .setName('嵌入版通道（导出图片 / MIDI 需要）')
       .setDesc(
-        '打开后，插件与**嵌入版 iJipu（应用）**才能互相请对方做事：\n' +
-          '· 插件 → 应用：**导出 PNG / 导出 MIDI / 复制为图片**（渲染要用应用里的画布、合成要用音色库）；\n' +
-          '· 应用 → 插件：能力探测与渲染（**目前仅供开发与将来使用**，日常用不到）。\n' +
-          '默认关闭（安全优先）：这条通道能让页面里的代码驱动插件。打开后仍只认**本插件自己打开的嵌入版窗口**，' +
+        '打开后，插件与嵌入版 iJipu（应用）才能互相请对方做事：\n' +
+          '· 插件 → 应用：导出 PNG 图片、导出 MIDI、复制为图片（渲染要用应用里的画布、合成要用音色库）；\n' +
+          '· 应用 → 插件：能力探测与渲染（目前仅供开发与将来使用，日常用不到）。\n' +
+          '默认关闭（安全优先）：这条通道能让页面里的代码驱动插件。打开后仍只认本插件自己打开的嵌入版窗口，' +
           '且方法在白名单内、参数逐项校验。\n' +
-          '本开关**会记住**（存在插件设置里）；关掉它**不影响**导出 SVG / 复制 SVG 文本（那两条走插件自己的引擎）。',
+          '本开关会记住（存在插件设置里）；关掉它不影响导出 SVG、复制 SVG 文本（那两条走插件自己的引擎）。',
       )
       .addToggle((t) =>
         t.setValue(this.plugin.allowExternalApi).onChange((v) => {
@@ -353,8 +361,8 @@ export class IJipuSettingTab extends PluginSettingTab {
     new Setting(host)
       .setName('使用嵌入版 iJipu（完整应用）')
       .setDesc(
-        '打开后：左侧栏出现「爱记谱」图标，点开即是一个**完整的 iJipu 编辑器**（编辑/排版/试听/导出都在），' +
-          '并以**当前 Obsidian 文库**为工作区——不需要再选文件夹、也不需要文件系统授权。' +
+        '打开后：左侧栏出现「爱记谱」图标，点开就是一个完整的 iJipu 编辑器（编辑、排版、试听、导出都在），' +
+          '并以当前 Obsidian 文库为工作区——不需要再选文件夹，也不需要文件系统授权。' +
           /**
            * adj773/adj775 立的口径是「点 `.jps` 先给预览、点「编辑」才进这个完整编辑器」⇒ 文案照此写。
            *
@@ -364,9 +372,9 @@ export class IJipuSettingTab extends PluginSettingTab {
            * 手机端与 `![[xx.jps]]` 内嵌不变。文案必须跟行为一起改 —— 否则用户按文案操作却得不到
            * 那个结果（adj775 当时加这条断言，防的就是这个）。
            */
-          '桌面端**点库里打开 `.jps` 会直接进这个完整编辑器**（按下面「打开 .jps 的方式」分派）；\n' +
-          '手机端仍是**先给谱面预览**，要用完整编辑器就点预览工具条最右的「编辑」。\n' +
-          '（笔记里嵌入的 `![[xx.jps]]` 两端都仍是轻量预览。）',
+          '桌面端点库里打开 .jps 会直接进这个完整编辑器（按下面「打开 .jps 的方式」分派）；\n' +
+          '手机端仍是先给谱面预览，要用完整编辑器就点预览工具条最右的「编辑」。\n' +
+          '（笔记里嵌入的 ![[xx.jps]] 两端都仍是轻量预览。）',
       )
       .addToggle((tg) => {
         tg.setValue(this.plugin.settings.embedIjuipu !== false)
@@ -383,8 +391,8 @@ export class IJipuSettingTab extends PluginSettingTab {
     new Setting(host)
       .setName('工作区子目录')
       .setDesc(
-        '留空 = 进入**文库根**；填了则打开时**直接进到该子目录**（例：`乐谱`）——' +
-          '之后仍可在应用里自由切换目录（这里只是"起点"，不会把你锁在子目录里）。改动在**下次打开**时生效。',
+        '留空 = 进入文库根；填了则打开时直接进到该子目录（例：乐谱）——' +
+          '之后仍可在应用里自由切换目录（这里只是起点，不会把你锁在子目录里）。改动在下次打开时生效。',
       )
       .addText((tx) => {
         tx.setPlaceholder('（留空 = 文库根）')
@@ -404,9 +412,9 @@ export class IJipuSettingTab extends PluginSettingTab {
     new Setting(host)
       .setName('打开 .jps 的方式')
       .setDesc(
-        '在库里打开 `.jps`（或点预览里的「编辑」）时用哪种方式打开。' +
+        '在库里打开 .jps（或点预览里的「编辑」）时用哪种方式打开。' +
           '「右侧栏」不抢主编辑区，适合边看谱边写笔记；「当前页签」会替换掉当前页签的内容；' +
-          '「默认应用」交给系统里关联 `.jps` 的程序（仅桌面端）。',
+          '「默认应用」交给系统里关联 .jps 的程序（仅桌面端；手机端选它会自动改在右侧栏打开）。',
       )
       .addDropdown((dd) => {
         dd.addOption('right', '右侧栏（默认）')
@@ -440,8 +448,8 @@ export class IJipuSettingTab extends PluginSettingTab {
     new Setting(host)
       .setName('预览跟随嵌入版主题')
       .setDesc(
-        '`.jps` 文件与 jps 代码块的预览背景/墨色，跟随嵌入版 iJipu 的「自动 / 浅色 / 深色」设置。' +
-          '**仅预览**：导出 / 复制仍按引擎产物与导出设置，不受影响。',
+        '.jps 文件与 jps 代码块的预览背景、墨色，跟随嵌入版 iJipu 的「自动 / 浅色 / 深色」设置。' +
+          '仅预览：导出、复制仍按引擎产物与导出设置，不受影响。',
       )
       .addToggle((tg) => {
         tg.setValue(this.plugin.settings.previewFollowEmbedTheme !== false)
@@ -454,18 +462,18 @@ export class IJipuSettingTab extends PluginSettingTab {
     const tip = host.createDiv({ cls: 'ijipu-settings-note' })
     tip.setText(
       '说明：嵌入版是把整个 iJipu 网页随插件一起分发（不访问网络），文件读写都通过 Obsidian 的文库接口完成；' +
-        '试听首次会按需下载音源并缓存在本地。**谱面排版**在嵌入版里用谱面工具条的「设置」改；' +
-        '**音色库**既能在本插件设置的「设置」页签导入，也能在嵌入版里改（两处指向同一份文件）。',
+        '试听首次会按需下载音源并缓存在本地。谱面排版在嵌入版的顶栏「菜单 → 谱面设置…」里改；' +
+        '音色库既能在本插件设置的「设置」页签导入，也能在嵌入版里改（两处指向同一份文件）。',
     )
   }
 
   /** 「说明」页签：只放说明与关于/品牌/作者信息（adj1328：设置项已移到「设置」页） */
   private renderAbout(host: HTMLElement): void {
     new Setting(host)
-      .setName('设置优先级（源内最高）')
+      .setName('设置优先级（谱面源码最高）')
       .setDesc(
-        '① 引擎默认 → ② **谱面源码内的 `# jps-config` 行**（这份谱自带、跟谱走、**优先级最高**）。\n' +
-          '点谱面工具条的「设置」按钮改排版时，插件会把差异写回 ② —— 所以**每一份谱都是自包含的**：' +
+        '① 引擎默认 → ② 谱面源码里的 # jps-config 行（这份谱自带、跟谱走、优先级最高）。\n' +
+          '在嵌入版的顶栏「菜单 → 谱面设置…」里改排版时，应用会把差异写回 ② —— 所以每一份谱都是自包含的：' +
           '把源码复制给别人，看到的排版与你一致。',
       )
 
@@ -493,9 +501,9 @@ export class IJipuSettingTab extends PluginSettingTab {
     new Setting(host)
       .setName('生成完整诊断报告（推荐）')
       .setDesc(
-        '一次取样：环境（版本/平台/视口）＋**滚动链路**（谁可滚、谁在裁剪、沿途 overflow/touch-action）\n' +
-          '＋**工具条实物**（在 DOM 哪里、是否显示、坐标、内联样式）＋面板布局＋最近交互记录。\n' +
-          '点下面按钮即**自动复制**到剪贴板，直接粘贴反馈即可。',
+        '一次取样：环境（版本/平台/视口）＋滚动链路（谁可滚、谁在裁剪、沿途 overflow/touch-action）\n' +
+          '＋工具条实物（在 DOM 哪里、是否显示、坐标、内联样式）＋面板布局＋最近交互记录。\n' +
+          '点下面按钮即自动复制到剪贴板，直接粘贴反馈即可。',
       )
       .addButton((btn) =>
         btn
@@ -528,7 +536,7 @@ export class IJipuSettingTab extends PluginSettingTab {
       host,
       '构建信息',
       `构建 ${BUILD_STAMP} @${GIT_COMMIT}\n` +
-        `插件版本 v${this.plugin.manifest.version}（${BUILD_DATE} @${GIT_COMMIT}）\n` +
+        `插件版本 v${this.plugin.manifest.version}\n` +
         `嵌入版 iJipu：v${WEBAPP_META.appVersion}（打包于 ${WEBAPP_META.generatedAt.slice(0, 10)}）`,
     )
     /**
@@ -543,9 +551,9 @@ export class IJipuSettingTab extends PluginSettingTab {
     this.diagBlock(
       host,
       '嵌入版本地服务（诊断信息，无需操作）',
-      '嵌入版（工具条的「编辑」用它）依赖插件的**本机 HTTP 服务**。这里记最近一次启动失败的原因。\n' +
+      '嵌入版（工具条的「编辑」用它）依赖插件的本机 HTTP 服务。这里记最近一次启动失败的原因。\n' +
         `最近一次：${this.plugin.lastEmbedError ?? '（无错误）'}\n` +
-        '若显示失败：点一次「编辑」会在页签里给出"重试"按钮；仍不行可重载 Obsidian 释放端口后再试。',
+        '若显示失败：点一次「编辑」会在页签里给出「重试」按钮；仍不行可重载 Obsidian 释放端口后再试。',
     )
   }
 
@@ -589,7 +597,7 @@ export class IJipuSettingTab extends PluginSettingTab {
       [
         '构建信息',
         `构建 ${BUILD_STAMP} @${GIT_COMMIT}\n` +
-          `插件版本 v${this.plugin.manifest.version}（${BUILD_DATE} @${GIT_COMMIT}）\n` +
+          `插件版本 v${this.plugin.manifest.version}\n` +
           `嵌入版 iJipu：v${WEBAPP_META.appVersion}（打包于 ${WEBAPP_META.generatedAt.slice(0, 10)}）`,
       ],
       ['嵌入版本地服务（诊断信息，无需操作）', this.plugin.lastEmbedError ?? '（无错误）'],
@@ -597,6 +605,12 @@ export class IJipuSettingTab extends PluginSettingTab {
     return blocks.map(([t, b]) => `【${t}】\n${b}`).join('\n\n')
   }
 
+  /**
+   * adj788/adj1331：「说明」页的后半段 —— 谱面设置写在哪里、项目主页与仓库、支持作者。
+   *
+   * 只放**说明与关于/品牌/作者**信息；设置项都在「设置」页、诊断都在「诊断」页（默认隐藏）。
+   */
+  private renderAboutTail(host: HTMLElement): void {
     /**
      * adj736（用户判断）：**取消 frontmatter 这一块**。
      *
@@ -613,20 +627,14 @@ export class IJipuSettingTab extends PluginSettingTab {
      * 所以这里只留一句指引（写在哪、怎么改、多个块怎么办），并撤掉那两个"复制模板"按钮：
      * 它们要求用户先理解"frontmatter 是什么、什么时候用完整模板/最小模板"，对使用者没有价值。
      */
-  /**
-   * adj788：原 `renderAbout` 的**后半段**（与诊断无关的有用信息）——拆出来只是为了让"诊断搬家"这一步
-   * 改动面最小；内容一字未动。
-   */
-  private renderAboutTail(host: HTMLElement): void {
     new Setting(host)
       .setName('谱面设置写在哪里（跟着谱走）')
       .setDesc(
-        '**写在谱面里**：代码块里用 `# jps-config:{…}` 一行携带这份谱的设置，' +
+        '写在谱面里：代码块里用 # jps-config:{…} 一行携带这份谱的设置，' +
           '别人打开同一份谱看到的排版就与你一致。\n' +
-          '不必手写 JSON：点谱面工具条的「**设置**」按钮，图形界面改完会**自动写回**这一行' +
+          '不必手写 JSON：在嵌入版的顶栏「菜单 → 谱面设置…」里改完，应用会自动写回这一行' +
           '（只写与默认不同的项）。\n' +
-          '⚠ 一个笔记里有多个 ` ```jps ` 块时，**每块各自写自己的** `# jps-config`；' +
-          '`.jps` 文件同理（写在文件里）。',
+          '⚠ 一个笔记里有多个 jps 代码块时，每块各自写自己的 # jps-config；.jps 文件同理（写在文件里）。',
       )
 
     new Setting(host)
