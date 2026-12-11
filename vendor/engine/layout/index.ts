@@ -2002,7 +2002,7 @@ export function layoutScore(
       const pbFloor = beatsInfo[segBeatFloor]?.dur > 0 ? beatW[segBeatFloor] / beatsInfo[segBeatFloor].dur : 0
       const barStartX = beatStart[segBeatFloor] + (segBeat - segBeatFloor) * pbFloor
 
-      let slotIdx = 0 // 小节内音符数
+      // adj1332：删掉未使用的 `slotIdx`（审核 no-unused-vars）
       // adj393：noteCenters 为**行级**（声明在行首，供行级事件流解析取值）；
       // 渐强渐弱 < > 起点 / ! 终点取「其所跟音符」的槽中心，而非小节末音符
       // 渲染该小节音符（按音符聚合段，段起点逐段累计拍内偏移；音符间 8px，adj38）
@@ -2079,7 +2079,6 @@ export function layoutScore(
           })
         }
         slotIndex++
-        slotIdx++
       }
       // adj294：小节末尾残留的 bracket（其后无音符）——紧贴上一元素右端放置
       while (tokIdx < segNotes.length) {
@@ -4037,10 +4036,10 @@ export function layoutScore(
       prevRowEndLine =
         barX.length > 0
           ? {
-              x: barX[barX.length - 1] as number,
+              x: barX[barX.length - 1],
               y: yBottomTop,
               page: pageIndex,
-              marks: barMarksAt(barX[barX.length - 1] as number, pageIndex),
+              marks: barMarksAt(barX[barX.length - 1], pageIndex),
             }
           : null
     }

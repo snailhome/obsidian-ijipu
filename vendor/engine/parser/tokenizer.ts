@@ -540,9 +540,7 @@ export function tokenizeMusicLine(
     // 渐强渐弱
     if (c === '<' || c === '>') {
       let j = i + 1
-      let plus = 0
       while (content[j] === '+') {
-        plus++
         j++
       }
       const code = content.slice(i, j)

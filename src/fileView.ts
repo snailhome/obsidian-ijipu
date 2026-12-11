@@ -40,7 +40,10 @@ import type IJipuPlugin from './main'
  */
 function fitEditorToVisibleArea(contentEl: HTMLElement, ta: HTMLTextAreaElement): () => void {
   if (!Platform.isMobile) return () => {}
-  const appContainer = contentEl.closest('.app-container') as HTMLElement | null
+  // adj1332：审核「unnecessary type assertion」——`closest` 返回 `Element | null`，
+  // 用 `instanceof` 收窄成 HTMLElement，既满足类型又不靠断言
+  const found = contentEl.closest('.app-container')
+  const appContainer = found instanceof HTMLElement ? found : null
   /** 无键盘时的布局视口高（观测到过的最大值；WebView 里除键盘/旋转外不会变） */
   let baseH = window.innerHeight
   let lifted = false

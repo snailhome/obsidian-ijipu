@@ -1480,12 +1480,13 @@ console.log('[12] .jps 文件视图：源码态填满窗口（adj402）')
   // 断言这两件事都在（并都有还原），防止后人"简化"掉导致真机回归。
   check('adj404 源码框按可视区域实测定高（visualViewport + 键盘高补偿）', view.includes('visualViewport') && view.includes('vv.offsetTop + vv.height') && view.includes('keyboardVar'))
   check('adj404 必要时解除 .app-container 上限并还原（不留副作用）', view.includes("setCssStyles({ maxHeight: 'none' })") && view.includes("removeProperty('max-height')") && view.includes('teardownHeightFit') && view.includes('Platform.isMobile'))
-  // adj407：设置页显示「构建 日期 时间 @commit」——同一版本号会有多个本地构建，没有指纹就无法判断
-  // 手机上装的到底是哪一份（复测时反复踩过）。这条断言防的是"以后有人把指纹去掉"。
+  // adj1332（用户拍板）：设置页**彻底去掉提交/日期**——`BUILD_STAMP`/`GIT_COMMIT` 是从 `.git` 读的，
+  // 审核方从源码包重建时读到的是占位值（实测 `未知日期 … @dev`），既不是真实指纹，又让产物对不上。
+  // 现在只留确定的版本号；这两条断言反过来钉住"别再把它加回来"。
   const settingsSrc = readFileSync('src/settings.ts', 'utf8')
   const pkgJson = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts?: Record<string, string> }
-  check('adj407 设置页显示构建指纹（日期 时间 + commit）', settingsSrc.includes('BUILD_STAMP') && settingsSrc.includes('GIT_COMMIT') && settingsSrc.includes('构建 '))
-  check('adj407 build/smoke 前置生成构建信息（gen:info → src/gen/buildInfo.ts，已 gitignore）', (pkgJson.scripts?.build ?? '').includes('gen:info') && (pkgJson.scripts?.smoke ?? '').includes('gen:info') && readFileSync('.gitignore', 'utf8').includes('src/gen/'))
+  check('adj1332 设置页不再显示构建指纹（无 BUILD_STAMP/GIT_COMMIT）', !settingsSrc.includes('BUILD_STAMP') && !settingsSrc.includes('GIT_COMMIT'))
+  check('adj1332 不再生成构建信息（gen:info / gen-build-info.mjs 已移除）', !(pkgJson.scripts?.build ?? '').includes('gen:info') && !(pkgJson.scripts?.smoke ?? '').includes('gen:info') && !existsSync('scripts/gen-build-info.mjs'))
   // adj408/adj409：真机上"源码框少一个键盘高"的两条真凶（都在宿主的样式里，需要 `!important` 反制）——
   // ① 宿主 textarea 的 height/min-height/max-height；② `.view-content` 的 padding-bottom = 键盘高。
   // 这两条最容易被人"顺手简化"掉，而回归只在真机上暴露，故用断言钉住。
@@ -2276,11 +2277,11 @@ console.log('\n[adj724b] community review: forbidden APIs / styles must stay fix
   check('adj724b 引擎里不再禁用 no-console，也没有那条调试日志',
     !/eslint-disable[^\n]*no-console/.test(layoutSrc) && !/console\.log\(/.test(layoutSrc))
   // ⑫ 构建信息必须**可复现**（adj724b：社区审核的 Build verification 警告）
-  //    指纹里的时间必须取自**提交自身**，不能是"打包那一刻"，否则同一份源码每次构建字节都不同，
-  //    "审核方重建 vs Release 附件"永远对不上。
-  const genInfo = s('scripts/gen-build-info.mjs')
-  check('adj724b 构建信息取提交时间（可复现），不再取打包时刻',
-    genInfo.includes('commitTime') && genInfo.includes("node:zlib") && !/const now = new Date\(\)/.test(genInfo))
+  //    adj1332（用户拍板）：不再"想办法让指纹可复现"，而是**彻底去掉提交/日期**——
+  //    没有 `.git` 时那串只能是占位值（实测 `未知日期 … @dev`），重建必然对不上。
+  //    ⇒ 生成脚本必须不存在，settings 也不得再引用它（上面 adj1332 两条另有断言）。
+  check('adj1332 不再生成构建信息脚本（无 .git 也能源码包重建 == 发布产物）',
+    !existsSync('scripts/gen-build-info.mjs') && !settingsSrc2.includes('gen/buildInfo'))
   // ⑬ 剪贴板优先现代 API；弃用的 execCommand 只作回退
   //    ⚠ 回退**不能用 `eslint-disable` 压** —— 审核明确「Disabling '@typescript-eslint/no-deprecated'
   //    is not allowed」，写了禁用指令本身就是一条 Error（0.29.6 恰好踩中）。
@@ -3260,15 +3261,16 @@ console.log('\n[adj725] ```jps preview: 2px 留白 / 工具条在块外侧 / 源
       /attr: \{ src: jianpuLogoPng/.test(settings730) &&
       // adj1327：头部不再摆构建串（诊断默认关，不该一进来就看见调试信息）
       !settings730.includes('ijipu-settings-build') &&
-      // adj1331：构建信息改成"构建（含日期）@commit + 插件版本 + 嵌入版版本"三行，commit 只出现一次
+      // adj1332（用户拍板）：构建信息**彻底去掉提交/日期**，只剩确定的两行版本
       /插件版本 v\$\{this\.plugin\.manifest\.version\}/.test(settings730) &&
-      /构建 \$\{BUILD_STAMP\} @\$\{GIT_COMMIT\}/.test(settings730) &&
+      !settings730.includes('BUILD_STAMP') &&
+      !settings730.includes('GIT_COMMIT') &&
       /嵌入版 iJipu：v\$\{WEBAPP_META\.appVersion\}/.test(settings730) &&
       // 图标真的在仓库里（内联的前提），且是 PNG
       existsSync('vendor/icons/Jianpu.png') &&
       readFileSync('vendor/icons/Jianpu.png').subarray(1, 4).toString('latin1') === 'PNG' &&
-      // 生成脚本要真的产出 BUILD_DATE（否则上面的版本串类型就编译不过）
-      /export const BUILD_DATE = '/.test(readFileSync('scripts/gen-build-info.mjs', 'utf8')) &&
+      // adj1332：构建生成脚本已删除（不再产出日期/commit）
+      !existsSync('scripts/gen-build-info.mjs') &&
       // CSS 有对应样式（否则品牌头会挤成一行裸文字）
       css725nc.includes('.ijipu-settings-brand') &&
       css725nc.includes('.ijipu-settings-logo') &&
@@ -4591,19 +4593,21 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
   // 取出 renderDiagnostics 的函数体（到下一个同缩进的 `}` 为止）
   const i788 = st788.indexOf('private renderDiagnostics(')
   const body788 = i788 < 0 ? '' : st788.slice(i788, st788.indexOf('\n  }', i788) + 4)
-  check('adj788/adj1327  「诊断」页签集中运行期诊断（默认隐藏、开开关才出现），且只留整体性信息（构建信息 + 嵌入版本地服务）',
+  check('adj788/adj1327/adj1332  「诊断」页签集中运行期诊断（默认隐藏、开开关才出现），且只留整体性信息（构建信息 + 嵌入版本地服务 + 最近运行记录）',
     /export const SETTINGS_TABS: SettingsTabId\[\] = \['设置', '嵌入版', '说明'\]/.test(st788) &&
       /export const DIAGNOSTICS_TAB: SettingsTabId = '诊断'/.test(st788) &&
       /if \(this\.activeTab === '诊断'\) this\.renderDiagnostics\(panel\)/.test(st788) &&
       body788.length > 400 &&
       /**
        * adj1327（用户 2026-12-11：「单问题诊断可以清理，只保留必要的、整体性的错误/异常」）：
-       * 诊断页只剩 **2 块**——构建信息（版本/日期/提交）与嵌入版本地服务（真会失败的那条链）；
+       * 诊断页只剩整体性信息 —— 构建信息、嵌入版本地服务（真会失败的那条链）、
+       * 最近运行记录（adj1332：原 console 记录改存内存，替代"看控制台"）。
        * 「渲染与交互（综合 · 最近一次）」整块删除（字段仍采集，只是不再显示）。
        */
-      (body788.match(/this\.diagBlock\(/g) ?? []).length === 2 &&
+      (body788.match(/this\.diagBlock\(/g) ?? []).length === 3 &&
       /'构建信息'/.test(body788) &&
       /'嵌入版本地服务（诊断信息，无需操作）'/.test(body788) &&
+      /'最近运行记录（诊断信息，无需操作）'/.test(body788) &&
       !/'渲染与交互（综合 · 最近一次）'/.test(body788) &&
       !/'谱面裁剪（诊断信息，无需操作）'/.test(body788) &&
       !/'预览工具条（诊断信息，无需操作）'/.test(body788) &&
@@ -7172,16 +7176,13 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
   check('adj1331 实测：音色库说明只讲插件实际用的那一份（约 32 MB；FluidR3 只说"在嵌入版里可选"），不再把 148 MB 的库列成"缺了就要下"',
     c1331b, d1331b)
 
-  /** adj1331 勘误：构建信息里 `BUILD_STAMP` 已带日期、后面又拼了一次 `（BUILD_DATE @commit）` ⇒ 日期与 commit 各出现两遍。 */
-  const buildBody922 = (lv922?.find((r) => r.tab === '诊断')?.descs ?? []).find((d) => d.includes('构建 ')) ?? ''
+  /** adj1332（用户拍板）：构建信息**彻底去掉提交/日期**，只剩「插件版本 / 嵌入版版本」两行。 */
+  const buildBody922 = (lv922?.find((r) => r.tab === '诊断')?.descs ?? []).find((d) => d.includes('插件版本')) ?? ''
   const [c1331c, d1331c] = judged922(
-    buildBody922 !== '' &&
-      buildBody922.split('插件版本').length === 2 &&
-      buildBody922.split('@').length === 2,
+    buildBody922 !== '' && !buildBody922.includes('@') && !buildBody922.includes('构建 '),
     buildBody922 === '' ? '（没找到构建信息）' : buildBody922.replace(/\n/g, ' ⏎ ').slice(0, 220),
   )
-  check('adj1331 实测：构建信息只打印一次 commit（不再「构建 … @abc」+「（… @abc）」重复），三行各司其职',
-    c1331c, d1331c)
+  check('adj1332 实测：构建信息只剩版本号（无 commit、无日期、无「构建 …」串）', c1331c, d1331c)
 }
 
 /**

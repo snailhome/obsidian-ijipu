@@ -40,7 +40,7 @@ export class HqCache {
         if (!req.result.objectStoreNames.contains('banks')) req.result.createObjectStore('banks')
       }
       req.onsuccess = () => { this.db = req.result; resolve(req.result) }
-      req.onerror = () => reject(req.error)
+      req.onerror = () => reject(req.error ?? new Error('IndexedDB 打开失败'))
     })
   }
   private get(id: string): Promise<ArrayBuffer | null> {
@@ -68,7 +68,7 @@ export class HqCache {
       const tx = db.transaction('banks', 'readwrite')
       tx.objectStore('banks').put(ab, id)
       tx.oncomplete = () => resolve()
-      tx.onerror = () => reject(tx.error)
+      tx.onerror = () => reject(tx.error ?? new Error('IndexedDB 写入失败'))
     })
   }
   async remove(id: string): Promise<void> {
@@ -77,7 +77,7 @@ export class HqCache {
       const tx = db.transaction('banks', 'readwrite')
       tx.objectStore('banks').delete(id)
       tx.oncomplete = () => resolve()
-      tx.onerror = () => reject(tx.error)
+      tx.onerror = () => reject(tx.error ?? new Error('IndexedDB 写入失败'))
     })
   }
 }
@@ -113,9 +113,8 @@ export async function prefetchHqLibraryProgress(
   }
   // ③ 下载（再把结果同时写进插件目录与 IndexedDB）
   /**
-   * ⚠ adj773 回退说明：这里一度按社区审核建议改用 Obsidian 的 `requestUrl`（绕过 CORS、手机端更稳），
-   * 但那让冒烟里"下载音源"的用例**真的发网络请求**（stub 转发到全局 fetch）⇒ 无网/受限环境下套件红灯。
-   * 审核那条只是**警告**（非阻塞），为不把"网络可用性"带进测试，先退回 `fetch`。
+   * adj1332：**保留 `fetch`**（审核建议用 `requestUrl`，但 AGENTS §六之四 已把音色库下载列为已知豁免）。
+   * 原因：`requestUrl` 绕不过"命令式请求"，冒烟与手机端离线都靠 `fetch` 打桩；adj773 已为此回退过一次。
    */
   const res = await fetch(lib.source)
   if (!res.ok) throw new Error(`音源「${lib.name}」下载失败: HTTP ${res.status}`)
@@ -162,7 +161,7 @@ export async function loadHqBank(
     }
     return hit
   }
-  // adj773：与上面同理，退回 `fetch`（不把网络可用性带进冒烟）
+  // adj1332：与上面同理，仍用 `fetch`（音色库下载是 AGENTS 里的已知豁免）
   const res = await fetch(lib.source)
   if (!res.ok) throw new Error(`音源「${lib.name}」加载失败: HTTP ${res.status}`)
   const bank = await res.arrayBuffer()

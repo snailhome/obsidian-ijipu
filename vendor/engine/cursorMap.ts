@@ -345,7 +345,6 @@ export function noteIdToCodePos(code: string, id: string, anchor: NoteBlockAncho
     for (let i = 0; i < n && i < lines.length; i++) acc += lines[i].length + 1
     return acc
   }
-  let page = 0
   let noteCounter = 0
   let lineStart = 0
   let group = -1
@@ -407,7 +406,6 @@ export function noteIdToCodePos(code: string, id: string, anchor: NoteBlockAncho
     const leading = raw.length - raw.trimStart().length
     const trimmed = raw.trim()
     if (trimmed === '[fenye]') {
-      page++
       lineStart += raw.length + 1
       continue
     }

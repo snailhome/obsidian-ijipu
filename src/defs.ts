@@ -165,7 +165,9 @@ export type SaveValue = (key: FieldKey, value: unknown) => void
 export function addConfigControl(row: Setting, def: SettingDef, cur: unknown, save: SaveValue): void {
   if (def.type === 'select') {
     row.addDropdown((dd) => {
-      def.options!.forEach((o) => dd.addOption(o.value, o.label))
+      // adj1332：去掉 `def.options!`（审核「unnecessary assertion」）——select 类型必有 options，
+      // 但写 `?.` 既满足类型又不靠断言
+      def.options?.forEach((o) => dd.addOption(o.value, o.label))
       dd.setValue(String(cur)).onChange((v) => save(def.key, def.key === 'lianyinxian_type' ? Number(v) : v))
     })
   } else if (def.type === 'toggle') {
@@ -175,7 +177,7 @@ export function addConfigControl(row: Setting, def: SettingDef, cur: unknown, sa
       t.setValue(String(cur ?? ''))
       t.onChange((v) => {
         const n = Number(v)
-        if (v !== '' && Number.isFinite(n)) save(def.key, clampNum(def.key as string, def.sub, n))
+        if (v !== '' && Number.isFinite(n)) save(def.key, clampNum(def.key, def.sub, n))
       })
     })
   } else {
@@ -188,7 +190,7 @@ export function addConfigControl(row: Setting, def: SettingDef, cur: unknown, sa
 }
 
 /** 该字段是否有硬范围（供冒烟/界面提示用） */
-export const hasRange = (def: SettingDef): boolean => rangeOf(def.key as string, def.sub) !== undefined
+export const hasRange = (def: SettingDef): boolean => rangeOf(def.key, def.sub) !== undefined
 
 /**
  * adj766（清单 B8）：值等价 / "是否等于默认" 的**规则**已下沉引擎（`configValuesEqual` /

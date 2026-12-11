@@ -1,3 +1,28 @@
+# 爱记谱 iJipu 0.52.2
+
+> **修复 + 清理版（PATCH）**：发布附件签发不再被静默跳过；构建信息去掉提交与日期（没有 `.git` 的源码包也能重建出同一份 `main.js`）；调试日志从控制台收进诊断页；清掉一批废弃 API 与多余断言。嵌入版仍是 0.85.0。
+
+## 发布可靠性
+
+- **attestation 不再被吞**：CI 里去掉了该步骤的 `continue-on-error: true`。上次 GitHub tlog 返回 502 时它"看起来是绿的"，实际没签出附件。
+- **构建可复现**：删掉 `scripts/gen-build-info.mjs` 与 `src/gen/buildInfo.ts`，设置页与诊断里只保留「插件版本 / 嵌入版 iJipu」两行。原来那串要从 `.git` 读提交时间/哈希，无 `.git` 时只能写 `未知日期 @dev`，重建必然对不上。
+
+## 诊断
+
+- `console.info/log` 改为**内存环形记录**（最多 20 条），显示在「诊断 → 最近运行记录」；「一键复制全部」与「生成完整诊断报告」都包含它。
+
+## 清理（社区审核建议）
+
+- `workspace.activeLeaf` → `getActiveViewOfType(MarkdownView)`；`notice.noticeEl` → `notice.messageEl`；`closest(...) as HTMLElement` → `instanceof` 判定；`options!` → `options?.`；IndexedDB 的 `reject(req.error)` 补默认 `Error`；去掉多处多余 `as` 与未用变量。
+- **保留 `fetch`**：音色库下载属于 AGENTS 里登记的已知豁免（`requestUrl` 会让冒烟与离线场景没法打桩）。
+
+## 验证
+
+- `npm run build` 通过；`npm run smoke` **848 passed, 0 failed**。
+- `vendor/engine` 同步到应用提交 `d81072f`（引擎 0.49.1）；嵌入版 0.85.0 未变。
+
+---
+
 # 爱记谱 iJipu 0.52.1
 
 > **修复版（PATCH）**：只改设置页文案与检查断言，不动引擎、不动嵌入版（仍是 0.85.0）。修掉 Obsidian 设置页里被原样显示的 Markdown 记号，并纠正几处写错的入口与数字。

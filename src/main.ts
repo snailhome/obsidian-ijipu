@@ -45,8 +45,8 @@ import { HQ_LIBRARIES } from './soundbank'
 import { createBankFileStore, type BankFileStore } from './bankFile'
 // @ts-ignore esbuild 以 text loader 把 worklet 内联为字符串（main.js 单文件自包含，无需插件目录单独 worklet）
 import workletCode from '../spessasynth_processor.min.js'
+/** adj1332：直接以 `workletCode` 引用（评审不再需要 `as string` 断言；esbuild 视作字符串） */
 // adj796：完整诊断报告里要报"构建信息 / 嵌入版版本"，故在此导入（两者都是构建期生成、无运行时开销）
-import { BUILD_STAMP, GIT_COMMIT } from './gen/buildInfo'
 import { WEBAPP_META } from './gen/webappAssets'
 
 /** 插件内事件广播：设置面板保存后触发，打开中的谱面据此即时重渲染 */
@@ -235,6 +235,25 @@ export default class IJipuPlugin extends Plugin {
   readonly pendingOpenPaths = new Map<string, string>()
   /** 自增的页签令牌（`WorkspaceLeaf` 没有稳定 id ⇒ 自己发一个，随 ViewState 传给视图） */
   private leafSeq = 0
+  /**
+   * adj1332：运行期记录（评审「Avoid unnecessary logging to console」）。
+   *
+   * 原来这些信息直接 `console.info`（打开方式、来源页签、还原动作…），方便在obsidian里
+   * 对照排查；评审不喜欢控制台输出 ⇒ 改为**只记在内存**，在设置 → 诊断页的「最近运行记录」
+   * 里给用户/我复制，效果一样但不污染控制台。上限 20 条，只留最近。
+   */
+  private debugNotes: string[] = []
+
+  /** adj1332：记一条运行期记录（替代 console.*；见 `debugNotes` 的说明） */
+  note(msg: string): void {
+    this.debugNotes.push(`${new Date().toISOString().slice(11, 19)} ${msg}`)
+    if (this.debugNotes.length > 20) this.debugNotes.shift()
+  }
+
+  /** adj1332：诊断页用——最近的运行记录（新的在后） */
+  getDebugNotes(): string[] {
+    return this.debugNotes.slice()
+  }
 
   /**
    * adj800（B1）：注册"命令面板能用"的能力（给人用的一层）。
@@ -934,9 +953,10 @@ export default class IJipuPlugin extends Plugin {
     const editor = view?.editor
     const file = view?.file
     if (!editor || !file) return
-    // 页签标记从**活动 leaf 的视图容器**上找（`MarkdownFileInfo` 上没有 containerEl）
-    const leafView = this.app.workspace.activeLeaf?.view
-    const marked = leafView?.containerEl.closest('.workspace-leaf')?.hasClass('ijipu-plain-source')
+    // 页签标记从**活动编辑器的视图容器**上找（`MarkdownFileInfo` 上没有 containerEl）
+    // adj1332：不再用已弃用的 `activeLeaf`（评审 Recommendation），改按类型取活动视图
+    const leafView = this.app.workspace.getActiveViewOfType(MarkdownView)?.containerEl
+    const marked = leafView?.closest('.workspace-leaf')?.hasClass('ijipu-plain-source')
     const isOurJpsFile = file.extension === JPS_EXTENSION && marked === true
     const isMarkdown = !isOurJpsFile && file.extension === 'md'
     if (!isOurJpsFile && !isMarkdown) return
@@ -1472,7 +1492,7 @@ export default class IJipuPlugin extends Plugin {
         this.ribbonEl.addClass('ijipu-ribbon')
         // 开发/排错用：控制台直接看到服务地址，便于在浏览器里对照排查
         void this.getEmbedUrl().then((u) => {
-          if (u) console.log(`[iJipu] 嵌入版服务已就绪：${u}`)
+          if (u) this.note(`嵌入版服务已就绪：${u}`)
         })
       } else if (!this.ribbonEl.isConnected) {
         // 之前被移除过：重新挂回左侧栏（`addRibbonIcon` 只在首次创建元素）
@@ -1531,7 +1551,7 @@ export default class IJipuPlugin extends Plugin {
       const opened = await openWithDefaultApp(this.app, file.path)
       if (opened && sourceLeaf && !keepsSourceOnPreview(mode)) await this.restoreSourceLeaf(sourceLeaf)
       if (opened && sourceLeaf) {
-        console.info('[iJipu] 打开方式=defaultApp：按 adj934 的兜底口径**不还原**来源页签（就停在该 .jps 的谱面预览上；按「←」可退回原笔记）')
+        this.note('打开方式=defaultApp：按 adj934 的兜底口径**不还原**来源页签（就停在该 .jps 的谱面预览上；按「←」可退回原笔记）')
       }
       return opened
     }
@@ -1568,7 +1588,7 @@ export default class IJipuPlugin extends Plugin {
     await leaf.openFile(file)
     const view = leaf.view as unknown as { toggleSource?: () => void }
     if (typeof view.toggleSource === 'function') view.toggleSource()
-    workspace.revealLeaf(leaf)
+    void workspace.revealLeaf(leaf)
     this.sweepToolbarsAfterNavigation()
   }
 
@@ -1610,7 +1630,7 @@ export default class IJipuPlugin extends Plugin {
     const push = (s: string): void => void lines.push(s)
     const platform = Platform.isDesktopApp ? '桌面' : Platform.isMobileApp ? '手机' : '未知'
     push('【完整诊断报告】（一次取样；直接粘贴给开发者）')
-    push(`插件 ${this.manifest.version}｜嵌入版 ${WEBAPP_META.appVersion}｜构建 ${BUILD_STAMP} @${GIT_COMMIT}`)
+    push(`插件 ${this.manifest.version}｜嵌入版 ${WEBAPP_META.appVersion}`)
     push(`平台 ${platform}｜视口 ${window.innerWidth}×${window.innerHeight}｜DPR ${window.devicePixelRatio}`)
     push(`is-mobile 类 ${document.body.classList.contains('is-mobile') ? '有' : '无'}｜主题 ${document.body.classList.contains('theme-dark') ? 'dark' : 'light'}`)
 
@@ -1693,7 +1713,7 @@ export default class IJipuPlugin extends Plugin {
     push('')
     push('— 插件自身位置（adj855；定位"我更新的目录 ≠ Obsidian 加载的目录"）—')
     push(`  插件目录 manifest.dir = ${this.manifest.dir ?? '（未知）'}｜id=${this.manifest.id}｜版本=${this.manifest.version}`)
-    push('  （若该目录不是 D:\\蜗居笔记\\悟乐居杂记\\.obsidian\\plugins\\ijipu ⇒ 说明你库里还有副本在被加载 ✓）')
+    push(`  （配置目录 configDir = ${this.app.vault.configDir}；若上面那个插件目录不是 <库根>/${this.app.vault.configDir}/plugins/${this.manifest.id} ⇒ 说明你库里还有副本在被加载 ✓）`)
 
     push('')
     push('— 嵌入版服务产物自检（adj847；**若显示"（本次取样后才取回，请再点一次生成并复制）"就再点一次** ✓）—')
@@ -1872,8 +1892,8 @@ export default class IJipuPlugin extends Plugin {
      * 用户实测反复"没生效"时，日志是唯一能看清"到底选了哪个 leaf"的手段——
      * 这个环境里我无法运行 Obsidian，只能靠这条日志把运行时事实带回来。
      */
-    console.info(
-      `[iJipu] 打开方式=${mode} 来源页签=${sourceLeaf ? sourceLeaf.getViewState().type : '（无）'}` +
+    this.note(
+      `打开方式=${mode} 来源页签=${sourceLeaf ? sourceLeaf.getViewState().type : '（无）'}` +
         ` ⇒ 动作=${plan.kind} detachSource=${plan.detachSource}`,
     )
     let target: WorkspaceLeaf | null
@@ -1913,8 +1933,8 @@ export default class IJipuPlugin extends Plugin {
        * adj923：把"复用 / 新建"记进决策日志 —— 本机跑不了 Obsidian，"右栏到底有没有多开一个"
        * 只能靠这条日志把运行时事实带回来（与上面那条同一个用途）。
        */
-      console.info(
-        `[iJipu] 打开方式=right：右侧栏${rightReused ? '**复用**已有嵌入版页签' : '新建了一个嵌入版页签'}` +
+      this.note(
+        `打开方式=right：右侧栏${rightReused ? '**复用**已有嵌入版页签' : '新建了一个嵌入版页签'}` +
           `（现共有 ${workspace.getLeavesOfType(VIEW_TYPE_IJIPU_APP).length} 个嵌入版页签）`,
       )
     } else {
@@ -1961,8 +1981,8 @@ export default class IJipuPlugin extends Plugin {
         ? this.restoreSourceLeaf(sourceLeaf)
         : null
     if (!restoring && !isSameLeaf && sourceLeaf && keepsSourceOnPreview(mode)) {
-      console.info(
-        `[iJipu] 打开方式=${mode}：按 adj934 的兜底口径**不还原**来源页签` +
+      this.note(
+        `打开方式=${mode}：按 adj934 的兜底口径**不还原**来源页签` +
           '（当前页签就停在该 .jps 的谱面预览上；按页签栏那枚「←」可退回原笔记）',
       )
     }
@@ -2038,7 +2058,7 @@ export default class IJipuPlugin extends Plugin {
         workspace.setActiveLeaf(sourceLeaf, { focus: true })
       }
     } else if (isSameLeaf) {
-      console.info(`[iJipu] 打开方式=${mode}：就地替换来源页签（不关）`)
+      this.note(`打开方式=${mode}：就地替换来源页签（不关）`)
     } else if (plan.kind === 'right-sidebar' && sourceLeaf) {
       /**
        * adj934：「右侧栏」档现在**不还原**来源页签（见上面 `restoring` 的说明）⇒ 上面那段
@@ -2094,12 +2114,10 @@ export default class IJipuPlugin extends Plugin {
       // 丢掉栈尾属于**本插件 `.jps` 视图**的历史项：还原它们会再路由一次、覆盖用户刚点的谱
       for (let i = 0; i < disposal.dropCount; i += 1) backHistory.pop()
       await hist.back()
-      console.info(
-        `[iJipu] 来源页签已**还原**（回到上一份视图，不关掉它；丢掉 ${disposal.dropCount} 条本插件 .jps 历史）`,
-      )
+      this.note(`来源页签已**还原**（回到上一份视图，不关掉它；丢掉 ${disposal.dropCount} 条本插件 .jps 历史）`)
       return 'back'
     }
-    console.info('[iJipu] 来源页签没有可还原的上一份视图 ⇒ 关掉它（原来就是空页签，宿主会补回一个）')
+    this.note('来源页签没有可还原的上一份视图 ⇒ 关掉它（原来就是空页签，宿主会补回一个）')
     leaf.detach()
     return 'detach'
   }
@@ -2176,7 +2194,9 @@ export default class IJipuPlugin extends Plugin {
   }
 
   async loadSettings(): Promise<void> {
-    this.settings = Object.assign({}, await this.loadData())
+    // adj1332：`loadData()` 返回 any（评审 no-unsafe-assignment），这里显式声明落点类型
+    const data = (await this.loadData()) as Partial<IJipuSettings> | null
+    this.settings = { ...(data ?? {}) }
     /**
      * adj724b：取出嵌入版的偏好/设置表（应用侧 `localStorage` 的替身）。
      * 单独一个键存着，避免与 `IJipuSettings` 的字段混在一起（那是个平铺对象）。

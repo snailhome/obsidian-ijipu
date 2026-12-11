@@ -2058,7 +2058,7 @@ toolbar.dataset.ijipuPane = String(paneId)
            */
           const msg = e instanceof Error ? e.message : String(e)
           const notice = new Notice(`试听失败：${msg}`, 0)
-          const btn = notice.noticeEl.createEl('button', { cls: 'ijipu-notice-action', text: '打开音色库设置' })
+          const btn = notice.messageEl.createEl('button', { cls: 'ijipu-notice-action', text: '打开音色库设置' })
           btn.setAttr('type', 'button')
           btn.addEventListener('click', () => {
             notice.hide()

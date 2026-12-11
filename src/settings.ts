@@ -15,7 +15,6 @@
  * adj1331 按用户「勘误补缺」重写了文案（Obsidian 不渲染 Markdown，去掉 `**`/反引号、修正路径与数字）。
  */
 import { App, Notice, PluginSettingTab, Setting } from 'obsidian'
-import { BUILD_STAMP, GIT_COMMIT } from './gen/buildInfo'
 // adj741：音色库入口要列出内置音源库（与应用「音色库」同一份清单）
 import { HQ_LIBRARIES } from './soundbank'
 // adj739：嵌入版应用的版本（设置页头部与插件版本并排显示，见 renderHeader）
@@ -535,9 +534,10 @@ export class IJipuSettingTab extends PluginSettingTab {
     this.diagBlock(
       host,
       '构建信息',
-      `构建 ${BUILD_STAMP} @${GIT_COMMIT}\n` +
-        `插件版本 v${this.plugin.manifest.version}\n` +
-        `嵌入版 iJipu：v${WEBAPP_META.appVersion}（打包于 ${WEBAPP_META.generatedAt.slice(0, 10)}）`,
+      // adj1332（用户拍板）：**彻底去掉提交/日期** —— 无 .git 重建时那串是占位值，
+      // 既不真实也破坏产物一致性；只留确定性的版本号（别人重载后就能核对）
+      `插件版本 v${this.plugin.manifest.version}\n` +
+        `嵌入版 iJipu：v${WEBAPP_META.appVersion}`,
     )
     /**
      * adj1327（用户 2026-12-11 要求）：「之前调试过程中添加的单问题诊断的信息可以清理，
@@ -554,6 +554,14 @@ export class IJipuSettingTab extends PluginSettingTab {
       '嵌入版（工具条的「编辑」用它）依赖插件的本机 HTTP 服务。这里记最近一次启动失败的原因。\n' +
         `最近一次：${this.plugin.lastEmbedError ?? '（无错误）'}\n` +
         '若显示失败：点一次「编辑」会在页签里给出「重试」按钮；仍不行可重载 Obsidian 释放端口后再试。',
+    )
+
+    this.diagBlock(
+      host,
+      '最近运行记录（诊断信息，无需操作）',
+      'adj1332：原来打到控制台（console）的打开方式/页签还原记录，改为记在本机内存里，' +
+        '方便对照排查；只保留最近 20 条，重载 Obsidian 即清空。\n\n' +
+        (this.plugin.getDebugNotes().join('\n') || '（暂无）'),
     )
   }
 
@@ -596,11 +604,12 @@ export class IJipuSettingTab extends PluginSettingTab {
     const blocks: Array<[string, string]> = [
       [
         '构建信息',
-        `构建 ${BUILD_STAMP} @${GIT_COMMIT}\n` +
-          `插件版本 v${this.plugin.manifest.version}\n` +
-          `嵌入版 iJipu：v${WEBAPP_META.appVersion}（打包于 ${WEBAPP_META.generatedAt.slice(0, 10)}）`,
+        // adj1332（用户拍板）：彻底去掉提交/日期（无 .git 重建时是占位值，且破坏产物一致性）
+        `插件版本 v${this.plugin.manifest.version}\n` +
+          `嵌入版 iJipu：v${WEBAPP_META.appVersion}`,
       ],
       ['嵌入版本地服务（诊断信息，无需操作）', this.plugin.lastEmbedError ?? '（无错误）'],
+      ['最近运行记录（只在本机内存，重载即清）', this.plugin.getDebugNotes().join('\n') || '（暂无）'],
     ]
     return blocks.map(([t, b]) => `【${t}】\n${b}`).join('\n\n')
   }

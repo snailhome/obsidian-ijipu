@@ -127,7 +127,11 @@ export function createBankFileStore(app: App, manifestDir: string): BankFileStor
    * 每次取路径都现算 —— `normalizePath` 很便宜，而"捕获成常量"正是上一版漏掉归一化的地方。
    */
   const dir = normalizePath(joinPathParts(manifestDir))
-  const adapter = (): BankAdapterLike => app.vault.adapter as unknown as BankAdapterLike
+  /**
+   * adj1332：审核提示「unnecessary type assertion」——`DataAdapter` 本来就满足
+   * `BankAdapterLike` 的四个原语（exists/readBinary/writeBinary/mkdir），无需断言。
+   */
+  const adapter = (): BankAdapterLike => app.vault.adapter
   const pathOf = (id: string): string => bankFilePath(dir, id)
 
   const ensureDir = async (): Promise<void> => {

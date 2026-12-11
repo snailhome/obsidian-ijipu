@@ -71,13 +71,13 @@ export function authorGlyphW(text: string, size: number): number {
   let w = 0
   let i = 0
   while (i < chars.length) {
-    const ch = chars[i] as string
+    const ch = chars[i]
     const cp = ch.codePointAt(0) as number
     if (EMOJI_RE.test(ch)) {
       // 一个 emoji「簇」：往后的变体选择符 / 肤色修饰 / ZWJ 连接都归它，仍只算一个字宽
       i++
       while (i < chars.length) {
-        const ncp = (chars[i] as string).codePointAt(0) as number
+        const ncp = chars[i].codePointAt(0) as number
         if (ncp === 0xfe0e || ncp === 0xfe0f || (ncp >= 0x1f3fb && ncp <= 0x1f3ff)) {
           i++
           continue
