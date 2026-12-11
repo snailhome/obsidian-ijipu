@@ -549,7 +549,7 @@ export default class IJipuPlugin extends Plugin {
       this.app,
       this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`,
     )
-    // adj741：留一份设置页实例的引用，供"打开音色库"（手机端）把设置面板切到「说明」页签
+    // adj741：留一份设置页实例的引用，供"打开音色库"（手机端）把设置面板切到「设置」页签
     this.settingsTab = new IJipuSettingTab(this.app, this)
     this.addSettingTab(this.settingsTab)
 
@@ -868,7 +868,7 @@ export default class IJipuPlugin extends Plugin {
    * 同时把 `SOUNDFONT_URL_PREFIX` 记下来供同步函数 `bankUrls()` 用（它不能 await）。
    */
   private embedServerModule: typeof import('./embed/server') | null = null
-  /** adj741：设置页实例（手机端"打开音色库"要把它切到「说明」页签） */
+  /** adj741：设置页实例（手机端"打开音色库"要把它切到「设置」页签） */
   private settingsTab: IJipuSettingTab | null = null
   /** adj748：`restoreJpsPreview()` 的合并标记（布局事件会连续来好几次，一帧只处理一次） */
   private previewRestorePending = false
@@ -894,9 +894,10 @@ export default class IJipuPlugin extends Plugin {
 
   /**
    * adj741：打开本插件的设置面板并切到指定页签（手机端点"打开音色库"时用）。
+   * adj1329：音色库入口移到「设置」页后，`tab` 也允许 `'设置'`。
    * 走 Obsidian 的 `app.setting.open()` + `openTabById`（这是官方入口；拿不到就静默跳过）。
    */
-  openSettingsTab(tab: '嵌入版' | '说明'): void {
+  openSettingsTab(tab: '设置' | '嵌入版' | '说明'): void {
     const setting = (this.app as unknown as {
       setting?: { open(): void; openTabById(id: string): void }
     }).setting
@@ -1787,22 +1788,22 @@ export default class IJipuPlugin extends Plugin {
    */
   async openEmbedSoundbank(): Promise<void> {
     /**
-     * adj741（手机端 P0）：手机端没有嵌入版 ⇒ 这里改为**打开插件设置** ——
-     * 「说明」页签里新加了「音色库（高保真试听的音源）」入口（导入 `.sf2` + 显示就位状态），
+     * adj741（手机端 P0）/ adj1329：手机端没有嵌入版 ⇒ 这里改为**打开插件设置** ——
+     * 「设置」页签里有「音色库（高保真试听的音源）」入口（导入 `.sf2` + 显示就位状态），
      * 否则手机用户点了"打开音色库"会什么都没发生。
      */
     if (!Platform.isDesktopApp) {
-      this.openSettingsTab('说明')
+      this.openSettingsTab('设置')
       return
     }
     /**
-     * adj776b：桌面端但**嵌入版开关关着** ⇒ 和手机端同一处置（打开设置里的「说明」页签）。
+     * adj776b：桌面端但**嵌入版开关关着** ⇒ 和手机端同一处置（打开设置里的「设置」页签）。
      * 这里有个真实场景：试听失败提示上的按钮就是调本方法的 —— 开关关着时若还去开嵌入版视图，
      * 用户会看到一个写着"未启用"的死页签；改成直接把他送到能解决问题的那一页。
      */
     if (!this.embedEnabled) {
-      this.openSettingsTab('说明')
-      new Notice('「使用嵌入版 iJipu（完整应用）」当前是关闭的 ⇒ 已打开设置里的「说明」页（含音色库入口）。', 6000)
+      this.openSettingsTab('设置')
+      new Notice('「使用嵌入版 iJipu（完整应用）」当前是关闭的 ⇒ 已打开设置里的「设置」页（含音色库入口）。', 6000)
       return
     }
     await this.openIjipuFile(null)

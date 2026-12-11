@@ -76,8 +76,8 @@ export class IJipuSettingTab extends PluginSettingTab {
   /**
    * adj741（手机端 P0）：**从别处把设置页切到指定页签**（手机端点"打开音色库"时用）。
    *
-   * 为什么需要：手机端没有嵌入版应用，`openEmbedSoundbank()` 改为打开本页的「说明」页签
-   * （那里面有新加的「音色库（高保真试听的音源）」导入入口）。`activateSettingsTab` 负责
+   * 为什么需要：手机端没有嵌入版应用，`openEmbedSoundbank()` 改为打开本页的「设置」页签
+   * （adj1329 起音色库入口在「设置」页，不在「说明」页）。`activateSettingsTab` 负责
    * 打开设置面板本身，这里只负责落到正确页签并重画。
    */
   activate(tab: SettingsTabId): void {
@@ -257,6 +257,60 @@ export class IJipuSettingTab extends PluginSettingTab {
           void this.plugin.saveSettings({ from: 'settingsTab' })
         })
       })
+
+    /**
+     * adj1329（用户 2026-12-11 要求）：**音色库入口从「说明」页移到「设置」页**。
+     * 原话：「设置，说明页里的导入音色库也应移到设置页中」——它与导出范围、图片分辨率一样，
+     * 都是"针对笔记里谱子的设置"，不该混在说明/关于里。
+     *
+     * adj741（手机端 P0）：手机端没有嵌入版，这里就是**唯一**的导入入口
+     * （桌面端还有嵌入版的「设置 → 全局 → 音色库」，两条入口写同一份插件目录文件）。
+     *
+     * adj772（社区审核）：提示文案里**不硬编码 `.obsidian`** —— 配置目录可由用户改名，
+     * 所以按 `vault.configDir` 的实际值拼出来。
+     */
+    const bankDirHint = `${this.app.vault.configDir}/plugins/${this.plugin.manifest.id}/soundfonts/<id>.sf2`
+    const bank = new Setting(host)
+      .setName('音色库（高保真试听的音源）')
+      .setDesc(
+        `试听优先用**插件目录里的文件**：\`${bankDirHint}\`\n` +
+          '（顺序：插件目录文件 → 本机缓存 → 联网下载；想完全离线就先把文件导入进来）。\n\n' +
+          '当前：正在读取…',
+      )
+      .addButton((b) =>
+        b.setButtonText('导入 .sf2…').onClick(() => {
+          void (async () => {
+            const r = await this.plugin.importSoundfont(HQ_LIBRARIES[0]?.id ?? 'generaluser_gs')
+            new Notice(
+              r.ok
+                ? '已导入音色库文件（试听将直接用它，不再联网）'
+                : r.canceled
+                  ? '已取消导入'
+                  : `导入失败：${r.error ?? '未知原因'}`,
+              4000,
+            )
+            // adj724b（社区审核 1.13+）：重画设置页用 `update()`，它是声明式设置的正规刷新入口
+            this.update()
+          })()
+        }),
+      )
+    void (async () => {
+      const lines: string[] = []
+      for (const lib of HQ_LIBRARIES) {
+        const p = this.plugin.soundfontPath(lib.id)
+        const ab = await this.plugin.readSoundfont(lib.id)
+        if (ab) {
+          lines.push(`${lib.name}：已就位（${(ab.byteLength / 1024 / 1024).toFixed(1)} MB，${p}）`)
+        } else {
+          lines.push(`${lib.name}：未导入（首次试听会联网下载约 32 MB）`)
+        }
+      }
+      bank.setDesc(
+        `试听优先用**插件目录里的文件**：\`${bankDirHint}\`\n` +
+          '（顺序：插件目录文件 → 本机缓存 → 联网下载；想完全离线就先把文件导入进来）。\n\n' +
+          `当前：\n${lines.join('\n')}`,
+      )
+    })()
   }
 
   /**
@@ -574,64 +628,6 @@ export class IJipuSettingTab extends PluginSettingTab {
           '⚠ 一个笔记里有多个 ` ```jps ` 块时，**每块各自写自己的** `# jps-config`；' +
           '`.jps` 文件同理（写在文件里）。',
       )
-
-    /**
-     * adj741（手机端 P0）：**音源（音色库）入口**。
-     *
-     * 桌面端这套 UI 原本只在"嵌入版 iJipu"里（`设置 → 全局 → 音色库`），而手机端没有嵌入版
-     * ⇒ 手机用户**够不着**任何导入入口，只能走 32 MB 联网下载（流量 + 内存都不友好）。
-     * 而用户明确交代过：**音源默认走插件目录里的文件**。所以这里补一个最小入口：
-     *  · 说明默认顺序（插件目录文件 → 本机缓存 → 联网下载）；
-     *  · 一个「导入 .sf2…」按钮（复用 `plugin.importSoundfont`，写入插件目录，
-     *    该文件在「配置目录/plugins/ijipu/soundfonts/」下，可随文库一起同步）；
-     *  · 异步补一行"当前插件目录里已有哪些文件"。
-     */
-    /**
-     * adj772（Obsidian 社区审核）：提示文案里**不再硬编码 `.obsidian`** ——
-     * 配置目录可由用户改名（审核点：`Vault#configDir`），所以按实际值拼出来给用户看。
-     */
-    const bankDirHint = `${this.app.vault.configDir}/plugins/${this.plugin.manifest.id}/soundfonts/<id>.sf2`
-    const bank = new Setting(host)
-      .setName('音色库（高保真试听的音源）')
-      .setDesc(
-        `试听优先用**插件目录里的文件**：\`${bankDirHint}\`\n` +
-          '（顺序：插件目录文件 → 本机缓存 → 联网下载；想完全离线就先把文件导入进来）。\n\n' +
-          '当前：正在读取…',
-      )
-      .addButton((b) =>
-        b.setButtonText('导入 .sf2…').onClick(() => {
-          void (async () => {
-            const r = await this.plugin.importSoundfont(HQ_LIBRARIES[0]?.id ?? 'generaluser_gs')
-            new Notice(
-              r.ok
-                ? '已导入音色库文件（试听将直接用它，不再联网）'
-                : r.canceled
-                  ? '已取消导入'
-                  : `导入失败：${r.error ?? '未知原因'}`,
-              4000,
-            )
-            // adj724b（社区审核 1.13+）：重画设置页用 `update()`，它是声明式设置的正规刷新入口
-            this.update()
-          })()
-        }),
-      )
-    void (async () => {
-      const lines: string[] = []
-      for (const lib of HQ_LIBRARIES) {
-        const p = this.plugin.soundfontPath(lib.id)
-        const ab = await this.plugin.readSoundfont(lib.id)
-        if (ab) {
-          lines.push(`${lib.name}：已就位（${(ab.byteLength / 1024 / 1024).toFixed(1)} MB，${p}）`)
-        } else {
-          lines.push(`${lib.name}：未导入（首次试听会联网下载约 32 MB）`)
-        }
-      }
-      bank.setDesc(
-        `试听优先用**插件目录里的文件**：\`${bankDirHint}\`\n` +
-          '（顺序：插件目录文件 → 本机缓存 → 联网下载；想完全离线就先把文件导入进来）。\n\n' +
-          `当前：\n${lines.join('\n')}`,
-      )
-    })()
 
     new Setting(host)
       .setName('项目主页与仓库')

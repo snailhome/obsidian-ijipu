@@ -4414,15 +4414,15 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
   /**
    * adj776b：**同类缺口一次清干净** —— 不只是文件视图的「编辑」，任何路径都不该在开关关着时开出"死页签"。
    *  · `openEmbedLeaf`（下层唯一出口）⇒ 未启用只给提示、不建视图；
-   *  · `openEmbedSoundbank`（"试听失败 → 打开音色库设置"按钮）⇒ 未启用就直接送到设置「说明」页
-   *    （那里有音色库入口，正是用户要的落点）。
+   *  · `openEmbedSoundbank`（"试听失败 → 打开音色库设置"按钮）⇒ 未启用就直接送到设置「设置」页
+   *    （adj1329 起音色库入口在「设置」页，正是用户要的落点）。
    */
   const leafGuard = 'if (!this.embedEnabled) {\n      new Notice('
-  check('adj776b 开关关着时任何入口都不开"死页签"：下层出口兜住 + 音色库入口改送设置「说明」页',
+  check('adj776b/adj1329 开关关着时任何入口都不开"死页签"：下层出口兜住 + 音色库入口改送设置「设置」页',
     main776.includes(leafGuard) &&
       /要使用完整编辑器：设置 → iJipu → 嵌入版 → 打开该开关/.test(main776) &&
-      /已打开设置里的「说明」页（含音色库入口）/.test(main776) &&
-      /if \(!this\.embedEnabled\) \{\n      this\.openSettingsTab\('说明'\)/.test(main776) &&
+      /已打开设置里的「设置」页（含音色库入口）/.test(main776) &&
+      /if \(!this\.embedEnabled\) \{\n      this\.openSettingsTab\('设置'\)/.test(main776) &&
       // 负对照：把下层出口那条守卫摘掉 ⇒ 判据为假（证明它真的在挡"死页签"）
       !main776.replace(leafGuard, 'if (false) {').includes(leafGuard))
 }
@@ -4629,6 +4629,16 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
       /this\.update\(\)/.test(settings788) &&
       /this\.activeTab === DIAGNOSTICS_TAB/.test(settings788) &&
       !/setName\('显示诊断信息'\)/.test(aboutOnly788))
+  /**
+   * adj1329（用户 2026-12-11：「设置，说明页里的导入音色库也应移到设置页中」）：
+   * 音色库入口（名字 + 「导入 .sf2…」按钮）必须在 `renderSettings` 段内，
+   * 且「说明」段（含 `renderAboutTail`）里不能再出现它。
+   */
+  check('adj1329 「设置」页有「音色库（高保真试听的音源）」导入入口，且「说明」页不再有它',
+    /setName\('音色库（高保真试听的音源）'\)/.test(settings788) &&
+      /setButtonText\('导入 \.sf2…'\)/.test(settings788) &&
+      !/音色库（高保真试听的音源）/.test(aboutOnly788) &&
+      !/导入 \.sf2…/.test(aboutOnly788))
   check('adj788 点击诊断块即复制「标题 + 内容」，并有"一键复制全部"；键盘也能触发',
     // ⚠ 别用「模板字面量的精确文本」做判据（转义/换行极易写错，本轮就踩了 ✗）——
     //   改判"语义片段"：拼标题、写剪贴板、提示、可点/可键盘。
