@@ -771,8 +771,10 @@ console.log('[3g] adj631 设置面板：多页签 / 收藏音色分类列表 / �
    * 本断言按**新口径**更新（不是放宽）：钉住"只剩这两页、且顺序如此"，
    * 并**反向**钉住那四类排版页签与音色库页签**不再出现**（防止有人又加回来）。
    */
-  check('⑥a/adj788 设置面板为「嵌入版」「说明」「诊断」三页（排版/音色统一在嵌入版 iJipu 里改；诊断独立成页，以免干扰有用信息）',
-    /SETTINGS_TABS: SettingsTabId\[\] = \['嵌入版', '说明', '诊断'\]/.test(settingsSrc) &&
+  check('⑥a/adj788/adj1327 设置面板恒显示「嵌入版」「说明」两页，第 3 页「诊断」由「显示诊断信息」开关控制（默认关）',
+    /export const SETTINGS_TABS: SettingsTabId\[\] = \['嵌入版', '说明'\]/.test(settingsSrc) &&
+      /export const DIAGNOSTICS_TAB: SettingsTabId = '诊断'/.test(settingsSrc) &&
+      /settingsTabs\(this\.plugin\.settings\.showDiagnostics === true\)/.test(settingsSrc) &&
       /ijipu-settings-tabs/.test(settingsSrc) && /ijipu-settings-tab/.test(cssSrc))
   /**
    * adj724b（用户要求）：**「打开 .jps 的方式」下拉**——四种方式齐全，且**默认是"右侧栏"**。
@@ -3033,7 +3035,7 @@ console.log('\n[adj725] ```jps preview: 2px 留白 / 工具条在块外侧 / 源
       `builder=${importHasBuilder} css=${css725nc.includes('.ijipu-jps-err-block')}`)
   }
 
-  check('adj740 工具条诊断行记录"宿主/显示类/最终样式/坐标/祖先链"（设置页可读）',
+  check('adj740/adj1327 工具条诊断行仍被**采集**（宿主/显示类/最终样式/坐标/祖先链），但单问题诊断已从设置页清理（不再显示）',
     /lastToolbarInfo/.test(String(readFileSync('src/main.ts', 'utf8'))) &&
       /plugin\.lastToolbarInfo =/.test(pane725) &&
       /宿主=\$\{container\.closest\(CM_EMBED_BLOCK\)/.test(pane725) &&
@@ -3041,12 +3043,11 @@ console.log('\n[adj725] ```jps preview: 2px 留白 / 工具条在块外侧 / 源
       /opacity=\$\{cs\.opacity\} visibility=\$\{cs\.visibility\} position=\$\{cs\.position\}/.test(pane725) &&
       /｜祖先链：/.test(pane725) &&
       /**
-       * adj994（**用户 2026-10-19 口径**：诊断块太多太杂 ⇒ 综合成一块）：
-       * 原来这里断言的是独立的「预览工具条（诊断信息，无需操作）」块，现在改为断言**综合块**里
-       * 仍带 `lastToolbarInfo`（信息一条没丢，只是换了摆放），并断言旧的三块标题**不再单独出现**。
+       * adj1327（用户 2026-12-11 口径：「单问题诊断的信息可以清理，只保留整体性的错误/异常」）：
+       * 采集代码保留（真机再出问题仍能从"完整诊断报告"里捞），但**设置页不再显示**这些单问题块。
        */
-      settings730.includes('渲染与交互（综合 · 最近一次）') &&
-      settings730.includes('lastToolbarInfo') &&
+      !settings730.includes('渲染与交互（综合 · 最近一次）') &&
+      !settings730.includes('lastToolbarInfo') &&
       !settings730.includes('预览工具条（诊断信息，无需操作）') &&
       !settings730.includes('谱面裁剪（诊断信息，无需操作）') &&
       !settings730.includes('点击预览区显/隐工具条（诊断信息，无需操作）'))
@@ -3250,16 +3251,17 @@ console.log('\n[adj725] ```jps preview: 2px 留白 / 工具条在块外侧 / 源
    *
    * ⚠ 与 good.png 同一个坑：`.gitignore` **不得**再忽略 `Jianpu.png`（被忽略 ⇒ CI 构建失败）。
    */
-  check('adj739 设置页头部 = 品牌头（应用同款图标 + 名称 + 标语）+ 应用格式的版本串',
+  check('adj739/adj1327 设置页头部 = 品牌头（应用同款图标 + 名称 + 标语）；版本/构建串移到「诊断 → 构建信息」（诊断默认隐藏）',
     settings730.includes('ijipu-settings-brand') &&
       settings730.includes('爱记谱（iJipu）') &&
       settings730.includes('码即成，谱自现') &&
       /import jianpuLogoPng from '\.\.\/vendor\/icons\/Jianpu\.png'/.test(settings730) &&
       /attr: \{ src: jianpuLogoPng/.test(settings730) &&
-      // 与应用 APP_VERSION_FULL 逐字对齐：`v${版本} (${日期} @${提交})`
-      /text: `v\$\{this\.plugin\.manifest\.version\} \(\$\{BUILD_DATE\} @\$\{GIT_COMMIT\}\)`/.test(settings730) &&
+      // adj1327：头部不再摆构建串（诊断默认关，不该一进来就看见调试信息）
+      !settings730.includes('ijipu-settings-build') &&
+      // 版本串移到「构建信息」块，仍按应用 `APP_VERSION_FULL` 格式 + 嵌入版版本并排
+      /插件版本 v\$\{this\.plugin\.manifest\.version\}（\$\{BUILD_DATE\} @\$\{GIT_COMMIT\}）/.test(settings730) &&
       /BUILD_DATE/.test(settings730) &&
-      // 嵌入版应用的版本并排显示
       /嵌入版 iJipu：v\$\{WEBAPP_META\.appVersion\}/.test(settings730) &&
       // 图标真的在仓库里（内联的前提），且是 PNG
       existsSync('vendor/icons/Jianpu.png') &&
@@ -3941,12 +3943,11 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
         /lastToolbarClick =/.test(pane773) &&
         /lastToolbarClick/.test(String(readFileSync('src/main.ts', 'utf8'))) &&
         /**
-         * adj994（用户 2026-10-19：诊断块太多太杂 ⇒ 综合成一块）：这条原来要求 settings.ts 里有
-         * 独立的「点击预览区显/隐工具条（诊断信息，无需操作）」块；现在它被并进
-         * 「渲染与交互（综合 · 最近一次）」⇒ 改为断言**综合块里仍带 `lastToolbarClick`**。
+         * adj1327（用户 2026-12-11：「单问题诊断可以清理」）：`lastToolbarClick` 仍采集
+         * （上面 `pane773`/`main.ts` 两条），但设置页**不再显示**综合块 —— 改为负向判据。
          */
-        /渲染与交互（综合 · 最近一次）/.test(String(readFileSync('src/settings.ts', 'utf8'))) &&
-        /lastToolbarClick/.test(String(readFileSync('src/settings.ts', 'utf8'))) &&
+        !/渲染与交互（综合 · 最近一次）/.test(String(readFileSync('src/settings.ts', 'utf8'))) &&
+        !/lastToolbarClick/.test(String(readFileSync('src/settings.ts', 'utf8'))) &&
         // ⚠ 负向判据剥注释：规则上方的说明里写了"不使用 !important"这几个字，直接搜会被自己的注释绊倒
         !/is-user-hidden[\s\S]{0,80}!important/.test(css773.replace(/\/\*[\s\S]*?\*\//g, '')),
       '')
@@ -4589,16 +4590,20 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
   // 取出 renderDiagnostics 的函数体（到下一个同缩进的 `}` 为止）
   const i788 = st788.indexOf('private renderDiagnostics(')
   const body788 = i788 < 0 ? '' : st788.slice(i788, st788.indexOf('\n  }', i788) + 4)
-  check('adj788 新增「诊断」页签，且所有运行期诊断都搬进去了（「说明」里不再有诊断块）',
-    /export const SETTINGS_TABS: SettingsTabId\[\] = \['嵌入版', '说明', '诊断'\]/.test(st788) &&
+  check('adj788/adj1327 「诊断」页签集中运行期诊断（默认隐藏、开开关才出现），且只留整体性信息（构建信息 + 嵌入版本地服务）',
+    /export const SETTINGS_TABS: SettingsTabId\[\] = \['嵌入版', '说明'\]/.test(st788) &&
+      /export const DIAGNOSTICS_TAB: SettingsTabId = '诊断'/.test(st788) &&
       /if \(this\.activeTab === '诊断'\) this\.renderDiagnostics\(panel\)/.test(st788) &&
       body788.length > 400 &&
-      // adj994（用户 2026-10-19：诊断块太多太杂 ⇒ 综合成一块）：现在共 **3 块**——
-      // 构建信息 / 渲染与交互（综合·最近一次）/ 嵌入版本地服务；原来三块标题不再单独出现。
-      (body788.match(/this\.diagBlock\(/g) ?? []).length === 3 &&
+      /**
+       * adj1327（用户 2026-12-11：「单问题诊断可以清理，只保留必要的、整体性的错误/异常」）：
+       * 诊断页只剩 **2 块**——构建信息（版本/日期/提交）与嵌入版本地服务（真会失败的那条链）；
+       * 「渲染与交互（综合 · 最近一次）」整块删除（字段仍采集，只是不再显示）。
+       */
+      (body788.match(/this\.diagBlock\(/g) ?? []).length === 2 &&
       /'构建信息'/.test(body788) &&
-      /'渲染与交互（综合 · 最近一次）'/.test(body788) &&
       /'嵌入版本地服务（诊断信息，无需操作）'/.test(body788) &&
+      !/'渲染与交互（综合 · 最近一次）'/.test(body788) &&
       !/'谱面裁剪（诊断信息，无需操作）'/.test(body788) &&
       !/'预览工具条（诊断信息，无需操作）'/.test(body788) &&
       !/'点击预览区显\/隐工具条（诊断信息，无需操作）'/.test(body788) &&
@@ -4606,6 +4611,19 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
       !/'（诊断信息，无需操作）'/.test(
         st788.slice(st788.indexOf('private renderAbout('), st788.indexOf('private renderDiagnostics(')),
       ))
+  /**
+   * adj1327（用户 2026-12-11）：开关在「说明」页，名字「显示诊断信息」，**默认不选中**。
+   * 判据钉三件事：① 开关确实在 `renderAbout` 段内；② 读的值是 `settings.showDiagnostics === true`
+   * （缺省 undefined ⇒ 关）；③ onChange 会保存设置并重建页签（`this.update()`）。
+   */
+  const about788 = st788.slice(st788.indexOf('private renderAbout('), st788.indexOf('private renderDiagnostics('))
+  check("adj1327 「说明」页有「显示诊断信息」开关：默认关、onChange 保存并重画（关掉时退回「说明」）",
+    /setName\('显示诊断信息'\)/.test(about788) &&
+      /setValue\(this\.plugin\.settings\.showDiagnostics === true\)/.test(about788) &&
+      /this\.plugin\.settings\.showDiagnostics = value/.test(about788) &&
+      /saveSettings\(\{ from: 'settingsTab' \}\)/.test(about788) &&
+      /this\.update\(\)/.test(about788) &&
+      /this\.activeTab === DIAGNOSTICS_TAB/.test(about788))
   check('adj788 点击诊断块即复制「标题 + 内容」，并有"一键复制全部"；键盘也能触发',
     // ⚠ 别用「模板字面量的精确文本」做判据（转义/换行极易写错，本轮就踩了 ✗）——
     //   改判"语义片段"：拼标题、写剪贴板、提示、可点/可键盘。
@@ -6854,6 +6872,13 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
    * 起不来浏览器（没装 Chrome/Edge）⇒ **跳过并说明**；打包失败 / 量不出结果 ⇒ **判红**（那是我们自己的问题）。
    */
   type Row922 = { tab: string; buttons: string[]; panelChildren: string[]; itemCount: number; names: string[]; qr: number }
+  /** adj1327：夹具现在一次输出两套 —— 开关关着（默认）与开着 */
+  type Probe922Rows = {
+    default: Row922[]
+    diag: Row922[]
+    /** adj1327：在「说明」页把开关真的点两下量到的结果 */
+    toggle: { before: (string | null)[]; afterOn: (string | null)[]; afterOff: (string | null)[]; savedOn: boolean; savedOff: boolean }
+  }
   const BROWSER922 = [
     process.env.IJIPU_CHROME,
     'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -6884,7 +6909,7 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
       qrIdx === about.panelChildren.length - 1
     )
   }
-  const probe922 = (variant: 'live' | 'buggy'): Row922[] | { skip: string } | { bad: string } => {
+  const probe922 = (variant: 'live' | 'buggy'): Probe922Rows | { skip: string } | { bad: string } => {
     if (!BROWSER922) return { skip: '本机没有 Chrome/Edge' }
     mkdirSync('dist-smoke', { recursive: true })
     /**
@@ -6954,8 +6979,18 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
       /** `--dump-dom` 给的是**序列化后的 HTML**：JSON 里的引号/& 已被转义，读回来要还原 */
       const rows = JSON.parse(
         body.replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'),
-      ) as Row922[]
-      return Array.isArray(rows) && rows.length === 3 ? rows : { bad: '量到的不是三个页签：' + JSON.stringify(rows).slice(0, 120) }
+      ) as Probe922Rows
+      /**
+       * adj1327：`default` 必须是两页（诊断默认隐藏），`diag` 必须是三页（开关打开才有）——
+       * 这一层是"夹具真的量到了两套"的自检；页面之间的交叉判据仍在下面按 `diag` 走。
+       */
+      if (!rows || !Array.isArray(rows.default) || !Array.isArray(rows.diag))
+        return { bad: '量到的不是 {default, diag} 两套：' + JSON.stringify(rows).slice(0, 120) }
+      if (!rows.toggle || !Array.isArray(rows.toggle.before))
+        return { bad: '没量到开关实测（toggle 字段缺失）：' + JSON.stringify(rows).slice(0, 120) }
+      if (rows.diag.length !== 3 || rows.default.length !== 2)
+        return { bad: '页签数不对（default=' + rows.default.length + '，diag=' + rows.diag.length + '）' }
+      return rows
     } catch (e) {
       return { bad: '量到的 JSON 解析不了：' + (e instanceof Error ? e.message : String(e)) + '｜' + body.slice(0, 120) }
     }
@@ -6966,8 +7001,10 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
   const skip922 = 'skip' in live922 ? live922.skip : 'skip' in neg922 ? neg922.skip : ''
   const bad922 = 'bad' in live922 ? live922.bad : 'bad' in neg922 ? neg922.bad : ''
   if (skip922) console.log('   （跳过 adj922 的无头浏览器实测：' + skip922 + '）')
-  const lv922 = Array.isArray(live922) ? live922 : null
-  const ng922 = Array.isArray(neg922) ? neg922 : null
+  const lv922 = 'diag' in live922 ? live922.diag : null
+  const ng922 = 'diag' in neg922 ? neg922.diag : null
+  /** adj1327：开关关着时量到的那套（用来钉"默认只有两页"） */
+  const lvDefault922 = 'default' in live922 ? live922.default : null
   const namesOf922 = (rows: Row922[] | null, tab: string): string[] =>
     rows === null ? [] : (rows.find((r) => r.tab === tab)?.names ?? [])
   const fmt922 = (rows: Row922[] | null): string =>
@@ -7019,6 +7056,43 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
   )
   check('adj922 实测夹具自检：三个页签按钮都在、每页都真的建出了 item、「说明」里也有赞赏图 —— 免得"没跑到"被当成"没问题"',
     c922d, d922d)
+  /**
+   * adj1327（用户 2026-12-11 要求）：**诊断页签默认隐藏、开开关才出现**。
+   * 这里用同一份 `settings.ts` 跑第二遍（`showDiagnostics: false`）——只看按钮，
+   * 证明"默认设置下连按钮都不建"（不是建了再藏，那会留下可点的空页签）。
+   */
+  const [c1327, d1327] = judged922(
+    lvDefault922 !== null &&
+      lvDefault922.length === 2 &&
+      (lvDefault922[0]?.buttons ?? []).join(',') === '嵌入版,说明' &&
+      lvDefault922.every((r) => r.tab !== '诊断' && r.itemCount >= 1),
+    '默认（开关关）= ' + (lvDefault922?.map((r) => r.tab + '=' + r.itemCount).join(' / ') ?? '未测'),
+  )
+  check('adj1327 实测：开关默认关 ⇒ 只建「嵌入版」「说明」两页（诊断页签的按钮都不存在）；开关开 ⇒ 三页（上一节）',
+    c1327, d1327)
+  /**
+   * adj1327 实测（**真点开关**）——不是"源码里写了 onChange"就算数：
+   * 在「说明」页找到「显示诊断信息」的 checkbox，`click()` 触发 change → onChange → saveSettings + update()，
+   * 再量按钮。夹具里的 ToggleComponent 之前是空实现、点不动；本轮把它做成真 checkbox，
+   * 所以这条**点不出来就会红**（等价于负对照：接线断了这条必假）。
+   */
+  const tg1327 = 'toggle' in live922 ? live922.toggle : null
+  const fmt1327 = (t: typeof tg1327): string =>
+    t === null
+      ? '（未测）'
+      : '点前 ' + t.before.join(',') + ' → 点开 ' + t.afterOn.join(',') + ' → 再点关 ' + t.afterOff.join(',') +
+        '；写回=' + String(t.savedOn) + '/' + String(t.savedOff)
+  const [c1327c, d1327c] = judged922(
+    tg1327 !== null &&
+      tg1327.before.join(',') === '嵌入版,说明' &&
+      tg1327.afterOn.join(',') === '嵌入版,说明,诊断' &&
+      tg1327.savedOn &&
+      tg1327.afterOff.join(',') === '嵌入版,说明' &&
+      tg1327.savedOff,
+    fmt1327(tg1327),
+  )
+  check('adj1327 实测（在「说明」页真点两下开关）：「显示诊断信息」默认不选中；点开 ⇒「诊断」按钮出现且设置写回；再点关 ⇒ 回两页',
+    c1327c, d1327c)
   const [c922e, d922e] = judged922(
     !namesOf922(lv922, '说明').includes('嵌入版通道（导出图片 / MIDI 需要）'),
     '「说明」= ' + namesOf922(lv922, '说明').join('｜'),

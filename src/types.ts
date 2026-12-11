@@ -92,6 +92,14 @@ export type IJipuSettings = Partial<PageConfig> & {
    * 用户要求"别每次重启都要点一次"。关着时**不影响**导出 SVG / 复制 SVG 文本（那两条走插件自己的引擎）。
    */
   embedChannel?: boolean
+  /**
+   * adj1327（用户 2026-12-11 要求）：**设置里是否显示「诊断」页签**。
+   *
+   * 用户原话：「在说明里添加一个显示诊断信息选项，默认不选中。当选中时，才显示诊断页签，
+   * 未选中时，隐藏诊断页签」。属 **L1 界面偏好**（与具体谱无关）⇒ 只存 `data.json`；
+   * 缺省 `undefined` 即"不显示"（`settingsTabs()` 只认 `=== true`）。
+   */
+  showDiagnostics?: boolean
 }
 
 /** 导出范围（见 `IJipuSettings.exportRange`）：跟随视图 / 页面 / 谱面 */

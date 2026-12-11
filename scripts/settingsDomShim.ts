@@ -80,10 +80,21 @@ class DropdownComponent extends Ctl {
   setValue() { return this }
   onChange() { return this }
 }
+/**
+ * adj1327：开关要能被**真的点一下**（设置页「显示诊断信息」决定诊断页签出不出现）。
+ * 之前这里是空实现，夹具只能看源码、点不动开关；现在用真 checkbox：click → change → onChange。
+ * 只实现设置页用到的三个方法，别的一律不碰（保持夹具最小）。
+ */
 class ToggleComponent extends Ctl {
-  constructor(p: HTMLElement) { super(p, 'input') }
-  setValue() { return this }
-  onChange() { return this }
+  private changeHandler: ((v: boolean) => void) | null = null
+  constructor(p: HTMLElement) {
+    super(p, 'input')
+    const el = this.el as HTMLInputElement
+    el.type = 'checkbox'
+    el.addEventListener('change', () => this.changeHandler?.(el.checked))
+  }
+  setValue(v: boolean) { (this.el as HTMLInputElement).checked = v === true; return this }
+  onChange(cb: (v: boolean) => void) { this.changeHandler = cb; return this }
 }
 class ButtonComponent extends Ctl {
   constructor(p: HTMLElement) { super(p, 'button') }

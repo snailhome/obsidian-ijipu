@@ -20,8 +20,11 @@ type SettingTabCtor = new (app: unknown, plugin: unknown) => { containerEl: HTML
 const TABS = ['嵌入版', '说明', '诊断']
 
 /** 夹具的假宿主：只给设置页会读到的东西（真值形态照抄 `main.ts` 的字段名） */
-function makeHost(): { app: unknown; plugin: unknown } {
-  const plugin = {
+function makeHost(showDiagnostics: boolean): {
+  app: unknown
+  plugin: Record<string, unknown> & { settings: Record<string, unknown>; savedCount: number }
+} {
+  const plugin: Record<string, unknown> & { settings: Record<string, unknown>; savedCount: number } = {
     manifest: { id: 'ijipu', version: '0.38.0' },
     settings: {
       embedIjuipu: true,
@@ -30,9 +33,15 @@ function makeHost(): { app: unknown; plugin: unknown } {
       embedFollowTheme: true,
       exportRange: 'view',
       imageScale: 2,
+      /** adj1327：诊断页签由它控制（夹具里显式给值，免得依赖"缺省 undefined"） */
+      showDiagnostics,
     },
     allowExternalApi: false,
-    saveSettings: async () => undefined,
+    /** adj1327：记录"保存过几次"，用来证明点开关真的写回了设置 */
+    savedCount: 0,
+    saveSettings: async () => {
+      plugin.savedCount += 1
+    },
     registerSettingsRefresh: () => undefined,
     syncEmbedRibbon: () => undefined,
     disposeEmbed: async () => undefined,
@@ -50,21 +59,25 @@ function makeHost(): { app: unknown; plugin: unknown } {
 }
 
 export function runSettingsProbe(IJipuSettingTab: SettingTabCtor): void {
-  const buildTab = (tab: string): HTMLElement => {
+  type ProbeHost = ReturnType<typeof makeHost>
+  const buildTab = (tab: string, showDiagnostics: boolean): { containerEl: HTMLElement; host: ProbeHost } => {
     const containerEl = document.createElement('div')
     containerEl.className = 'vertical-tab-content'
-    const { app, plugin } = makeHost()
-    const t = new IJipuSettingTab(app, plugin)
+    // adj1327：真宿主里设置页是**挂在文档上**的；detached 的 checkbox 点下去只改 checked、
+    // Chrome 不派发 change（实测），夹具会误判"开关没接线"。挂上再点，才等价于用户操作。
+    document.body.appendChild(containerEl)
+    const host = makeHost(showDiagnostics)
+    const t = new (IJipuSettingTab as unknown as SettingTabCtor)(host.app, host.plugin)
     t.containerEl = containerEl
     t.display()
     const btns = Array.from(containerEl.querySelectorAll('button.ijipu-settings-tab')) as HTMLElement[]
     const btn = btns.find((b) => (b.textContent ?? '') === tab)
     if (!btn) throw new Error('夹具：找不到页签按钮 ' + tab)
     btn.click()
-    return containerEl
+    return { containerEl, host }
   }
-  const measure = (tab: string): unknown => {
-    const containerEl = buildTab(tab)
+  const measure = (tab: string, showDiagnostics: boolean): unknown => {
+    const { containerEl } = buildTab(tab, showDiagnostics)
     const panel = containerEl.querySelector('.ijipu-settings-panel') as HTMLElement
     const items = Array.from(panel.querySelectorAll('.setting-item')) as HTMLElement[]
     return {
@@ -79,6 +92,45 @@ export function runSettingsProbe(IJipuSettingTab: SettingTabCtor): void {
       qr: panel.querySelectorAll('.ijipu-donate-qr').length,
     }
   }
+  /**
+   * adj1327 实测：在「说明」页把「显示诊断信息」开关**真的点两下**——
+   * 第一下 ⇒ 多出「诊断」页签且设置写回；第二下 ⇒ 回到两页。
+   * 这条不靠"源码里写了 onChange"，靠 DOM 里点出来的结果。
+   */
+  const toggleCase = (): unknown => {
+    const { containerEl, host } = buildTab('说明', false)
+    const buttons = (): (string | null)[] =>
+      Array.from(containerEl.querySelectorAll('button.ijipu-settings-tab')).map((b) => b.textContent)
+    const checkbox = (): HTMLInputElement | null => {
+      const items = Array.from(containerEl.querySelectorAll('.setting-item')) as HTMLElement[]
+      const item = items.find((it) => (it.querySelector('.setting-item-name')?.textContent ?? '') === '显示诊断信息')
+      return item ? (item.querySelector('input[type="checkbox"]') as HTMLInputElement | null) : null
+    }
+    const before = buttons()
+    const box1 = checkbox()
+    if (!box1) throw new Error('夹具：说明页找不到「显示诊断信息」开关')
+    box1.click()
+    const afterOn = buttons()
+    const checkedOn = checkbox()?.checked === true
+    const savedOn = host.plugin.savedCount > 0 && host.plugin.settings.showDiagnostics === true
+    const box2 = checkbox()
+    if (!box2) throw new Error('夹具：打开后开关消失了')
+    box2.click()
+    const afterOff = buttons()
+    const savedOff = host.plugin.settings.showDiagnostics === false
+    return { before, afterOn, afterOff, savedOn, savedOff, checkedOn, savedCount: host.plugin.savedCount }
+  }
   const out = document.getElementById('out')
-  if (out) out.textContent = JSON.stringify(TABS.map(measure))
+  if (out) {
+    /**
+     * adj1327：两套量法——
+     *  · `default`：开关关着（默认）⇒ 按钮应只有「嵌入版」「说明」；
+     *  · `diag`：开关打开 ⇒ 三页都在，原 adj922 的交叉/顺序断言继续用这一套。
+     */
+    out.textContent = JSON.stringify({
+      default: ['嵌入版', '说明'].map((tab) => measure(tab, false)),
+      diag: TABS.map((tab) => measure(tab, true)),
+      toggle: toggleCase(),
+    })
+  }
 }

@@ -1531,13 +1531,8 @@ body.ijipu-preview-theme-dark .ijipu-svgs .ijipu-page-svg > svg > rect:first-chi
 }
 /* adj724b（社区审核）：设置页顶部标题（不再用 Setting().setHeading()，
    以免标题里出现插件名——规则要求设置标题不得重复插件名）。
-   adj739：这一条改为「版本行」的样式（标题位由上面的品牌头取代）。 */
-.ijipu-settings-build {
-  margin: 0 0 2px;
-  font-size: var(--font-ui-smaller);
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
+   adj1327：版本行已从品牌头搬到「诊断 → 构建信息」（诊断默认隐藏），
+   `.ijipu-settings-build` 随之撤掉，不留死样式。 */
 /* adj736：`.ijipu-offscreen`（复制到剪贴板的回退路径里"移出视野"的临时 textarea）
    随"复制 frontmatter 模板"入口一起撤掉了 —— 现在没有任何地方再生成这个元素。 */
 /* adj730（用户要求：「good.png 已经缩到 320 宽，放宽 gitignore 并加入内联」）：

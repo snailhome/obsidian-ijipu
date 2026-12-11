@@ -42,13 +42,22 @@ import type IJipuPlugin from './main'
 /** 设置页签（adj631：一屏一组，减少滚动；adj724b：只剩两页） */
 export type SettingsTabId = '嵌入版' | '说明' | '诊断'
 /**
- * adj788（用户要求）：「将设置里的**所有的测试**归到一个单独的**诊断**页签里，以免干扰其它有用信息，
- * 并且不用截图方式反馈，**允许我点击相关诊断块自动复制诊断块标题和相应信息**，我可以直接贴给你，
- * 省得你再 OCR」。
+ * adj1327（用户 2026-12-11 要求）：**诊断页签默认不显示**。
  *
- * ⇒ 新增第三个页签「诊断」：所有运行期诊断集中在此，且每块**点击即复制（标题 + 内容）**。
+ * 原话：「在说明里添加一个显示诊断信息选项，默认不选中。当选中时，才显示诊断页签，未选中时，隐藏诊断页签」。
+ * 理由：多数用户只关心"怎么用"，诊断块再整洁也是噪声；只有反馈问题的人才需要它。
+ *
+ * ⇒ 恒显示的两页是 `SETTINGS_TABS`；「诊断」由 `settingsTabs(showDiagnostics)` 追加。
+ *   页签按钮、`paintActive` 的分派都读同一个函数，避免"按钮建了、内容没建"这类两套判断。
  */
-export const SETTINGS_TABS: SettingsTabId[] = ['嵌入版', '说明', '诊断']
+export const SETTINGS_TABS: SettingsTabId[] = ['嵌入版', '说明']
+/** 受开关控制的第三个页签 */
+export const DIAGNOSTICS_TAB: SettingsTabId = '诊断'
+
+/** 当前应显示的页签（唯一口径：`display()` 建按钮与回退都走它） */
+export function settingsTabs(showDiagnostics: boolean): SettingsTabId[] {
+  return showDiagnostics ? [...SETTINGS_TABS, DIAGNOSTICS_TAB] : SETTINGS_TABS.slice()
+}
 
 export class IJipuSettingTab extends PluginSettingTab {
   plugin: IJipuPlugin
@@ -81,6 +90,9 @@ export class IJipuSettingTab extends PluginSettingTab {
     const tabsEl = containerEl.createDiv({ cls: 'ijipu-settings-tabs' })
     const panel = containerEl.createDiv({ cls: 'ijipu-settings-panel' })
     const tabs = new Map<SettingsTabId, HTMLButtonElement>()
+    // adj1327：诊断页签是否出现只由这一个开关决定
+    const visibleTabs = settingsTabs(this.plugin.settings.showDiagnostics === true)
+    if (!visibleTabs.includes(this.activeTab)) this.activeTab = '说明'
     const paintActive = (): void => {
       for (const [id, btn] of tabs) btn.toggleClass('is-active', id === this.activeTab)
       panel.empty()
@@ -99,7 +111,7 @@ export class IJipuSettingTab extends PluginSettingTab {
       else if (this.activeTab === '诊断') this.renderDiagnostics(panel)
       else this.renderEmbed(panel)
     }
-    for (const id of SETTINGS_TABS) {
+    for (const id of visibleTabs) {
       const btn = tabsEl.createEl('button', { cls: 'ijipu-settings-tab', text: id })
       btn.setAttr('type', 'button')
       btn.onclick = () => {
@@ -132,18 +144,14 @@ export class IJipuSettingTab extends PluginSettingTab {
   }
 
   /**
-   * 顶部品牌头 + 版本与构建信息（问题反馈时能一眼看到"插件是哪一版、里面的嵌入版是哪一版"）。
+   * 顶部品牌头（adj1327：版本与构建串已移到「诊断」页的「构建信息」块 —— 诊断默认隐藏，
+   * 不再让大多数用户一进来就看见一屏调试信息）。
    *
    * adj724b（社区审核）：**不要用 `Setting().setName().setHeading()` 当标题** ——
    * 那条 lint 规则要求设置标题不得重复插件名。这里用纯元素自绘（也便于做品牌排布）。
    *
-   * adj739（用户要求）：「设置-说明 的前面标题和构建，应该显示如图2 和版本信息如
-   * `v0.31.1 (2026-10-09 @6ac8b3eb)` 的内容才对呀」——即**照抄应用「关于」页的品牌头**：
-   * 图标（与应用同一枚 `Jianpu.png`）+「爱记谱（iJipu）」+ 标语「码即成，谱自现」，
-   * 版本串也**逐字对齐**应用的 `APP_VERSION_FULL` 格式：`v{版本} ({日期} @{提交})`。
-   *
-   * 另加一行**嵌入版应用的版本**（`WEBAPP_META.appVersion`）：这正是 0.31.1 那次
-   * 「插件是 0.31.0、嵌入版还是 0.49.0」最容易看错的地方 —— 现在两条版本并排显示。
+   * adj739（用户要求）：「设置-说明 的前面标题和构建，应该显示如图2 和版本信息」——即
+   * 图标（与应用同一枚 `Jianpu.png`）+「爱记谱（iJipu）」+ 标语「码即成，谱自现」。
    */
   private renderHeader(containerEl: HTMLElement): void {
     const brand = containerEl.createDiv({ cls: 'ijipu-settings-brand' })
@@ -154,17 +162,6 @@ export class IJipuSettingTab extends PluginSettingTab {
     const text = brand.createDiv({ cls: 'ijipu-settings-brand-text' })
     text.createDiv({ cls: 'ijipu-settings-brand-title', text: '爱记谱（iJipu）' })
     text.createDiv({ cls: 'ijipu-settings-brand-tagline', text: '码即成，谱自现' })
-
-    // 与应用 `APP_VERSION_FULL` 同格式：插件自己的版本（`manifest.version` 即市场里那一版）
-    containerEl.createDiv({
-      cls: 'ijipu-settings-build',
-      text: `v${this.plugin.manifest.version} (${BUILD_DATE} @${GIT_COMMIT})`,
-    })
-    // 嵌入版应用的版本：与上面那条并排，避免"插件版本 / 嵌入版版本"混看（E-2026-374 的由来）
-    containerEl.createDiv({
-      cls: 'ijipu-settings-build',
-      text: `嵌入版 iJipu：v${WEBAPP_META.appVersion}（打包于 ${WEBAPP_META.generatedAt.slice(0, 10)}）`,
-    })
   }
 
   /**
@@ -323,9 +320,29 @@ export class IJipuSettingTab extends PluginSettingTab {
           '把源码复制给别人，看到的排版与你一致。',
       )
 
+    /**
+     * adj1327（用户 2026-12-11 要求）：**诊断信息默认不显示**。
+     *
+     * 原来是「截图/反馈时请附上构建信息」一行（构建串直接摆在说明页里）。现在诊断整块可藏：
+     * 默认关；打开后顶部多出「诊断」页签（构建信息、嵌入版本地服务状态都在那）。
+     * 开关属 **L1 界面偏好**，只存 `data.json`（`showDiagnostics`），不写进谱面。
+     */
     new Setting(host)
-      .setName('截图/反馈时请附上构建信息')
-      .setDesc(`构建 ${BUILD_STAMP} @${GIT_COMMIT}（已显示在设置页顶部）`)
+      .setName('显示诊断信息')
+      .setDesc(
+        '默认关闭。打开后设置里会出现「诊断」页签，里面有构建/版本信息与嵌入版本地服务的最近错误；' +
+          '反馈问题时打开、直接把诊断块复制给我即可。平时关着，免得调试信息干扰正常设置。',
+      )
+      .addToggle((toggle) => {
+        toggle.setValue(this.plugin.settings.showDiagnostics === true)
+        toggle.onChange((value) => {
+          this.plugin.settings.showDiagnostics = value
+          void this.plugin.saveSettings({ from: 'settingsTab' })
+          // 关掉时若正停在诊断页，先退回「说明」，否则会停在一个已不存在的页签上
+          if (!value && this.activeTab === DIAGNOSTICS_TAB) this.activeTab = '说明'
+          this.update()
+        })
+      })
 
     /**
      * adj863（T-3 定稿）/ adj873（默认值改造）：**导出范围** —— 导出/复制时的画布口径。
@@ -436,28 +453,23 @@ export class IJipuSettingTab extends PluginSettingTab {
         }),
       )
 
-    /** 构建信息放在最前 —— 我诊断问题时第一眼就要它 */
+    /** 构建信息放在最前 —— 我诊断问题时第一眼就要它（adj1327：从品牌头搬来，诊断页默认不显示） */
     this.diagBlock(
       host,
       '构建信息',
-      `构建 ${BUILD_STAMP} @${GIT_COMMIT}\n插件版本 ${this.plugin.manifest.version}（嵌入版 ${WEBAPP_META.appVersion}）`,
+      `构建 ${BUILD_STAMP} @${GIT_COMMIT}\n` +
+        `插件版本 v${this.plugin.manifest.version}（${BUILD_DATE} @${GIT_COMMIT}）\n` +
+        `嵌入版 iJipu：v${WEBAPP_META.appVersion}（打包于 ${WEBAPP_META.generatedAt.slice(0, 10)}）`,
     )
     /**
-     * adj994（**用户 2026-10-19 口径**）：「诊断里的那些辅助调整的块如果不再需要，可以去掉，
-     * 或者留一个**综合可看全貌**的就好，现在诊断块太多太杂」
+     * adj1327（用户 2026-12-11 要求）：「之前调试过程中添加的单问题诊断的信息可以清理，
+     * 只保留必要的，整体性的错误/异常诊断信息」。
      *
-     * ⇒ 原来「谱面裁剪 / 预览工具条 / 点击预览区显隐工具条」三块**合成一块**，一行一项、可整块复制；
-     *   三项都还是"最近一次"的记录，内容一个不丢（`生成完整诊断报告` 里也仍逐项全量输出）。
-     *   仍单列的只剩两块：**构建信息**（第一眼要看）与 **嵌入版本地服务**（真会失败的那条链，属故障信息）。
+     * ⇒ 删掉上一版那块单问题综合诊断（谱面裁剪 / 预览工具条 / 点击预览区这三项记录）。
+     *   这两项里，工具条与点击的字段**仍在 scorePane 里采集**（日后真机再闪，还能从
+     *   `生成完整诊断报告` 里看到），只是不再占设置页的位置；诊断页只留**整条链会失败**的
+     *   「嵌入版本地服务」。
      */
-    this.diagBlock(
-      host,
-      '渲染与交互（综合 · 最近一次）',
-      '这一块把原来三块（谱面裁剪 / 预览工具条 / 点击预览区显隐工具条）合成一行一项：\n' +
-        `工具条：${this.plugin.lastToolbarInfo ?? '（还没触发过）点一下预览区让工具条显示一次，再回到本页'}\n` +
-        `点击/滚动：${this.plugin.lastToolbarClick ?? '（还没触发过）点一下预览区试试'}\n` +
-        `裁剪：${this.plugin.lastCropInfo ?? '（还没打开过谱面）打开任意一份谱，再回到本页即可看到最新一条'}`,
-    )
     this.diagBlock(
       host,
       '嵌入版本地服务（诊断信息，无需操作）',
@@ -500,16 +512,15 @@ export class IJipuSettingTab extends PluginSettingTab {
   /** adj788：「一键复制全部诊断」用的整段文本（构建信息 + 各诊断块，自带标题） */
   private diagnosticsText(): string {
     /**
-     * adj994（用户口径：诊断块太多太杂 ⇒ 综合成一块）：这里的文本也跟着合并，
-     * 否则"复制全部"与设置页上看到的块**对不上**（用户拿起两段对比会以为其中一段过期了）。
+     * adj1327：与设置页上看到的块**一一对应**（删了那块单问题诊断就一起删）——
+     * 用户拿起两段对比时不能出现"页面上没有、复制里却有"的错位。
      */
     const blocks: Array<[string, string]> = [
-      ['构建信息', `构建 ${BUILD_STAMP} @${GIT_COMMIT}\n插件版本 ${this.plugin.manifest.version}（嵌入版 ${WEBAPP_META.appVersion}）`],
       [
-        '渲染与交互（综合 · 最近一次）',
-        `工具条：${this.plugin.lastToolbarInfo ?? '（还没触发过）'}\n` +
-          `点击/滚动：${this.plugin.lastToolbarClick ?? '（还没触发过）'}\n` +
-          `裁剪：${this.plugin.lastCropInfo ?? '（还没打开过谱面）'}`,
+        '构建信息',
+        `构建 ${BUILD_STAMP} @${GIT_COMMIT}\n` +
+          `插件版本 v${this.plugin.manifest.version}（${BUILD_DATE} @${GIT_COMMIT}）\n` +
+          `嵌入版 iJipu：v${WEBAPP_META.appVersion}（打包于 ${WEBAPP_META.generatedAt.slice(0, 10)}）`,
       ],
       ['嵌入版本地服务（诊断信息，无需操作）', this.plugin.lastEmbedError ?? '（无错误）'],
     ]
