@@ -771,10 +771,11 @@ console.log('[3g] adj631 设置面板：多页签 / 收藏音色分类列表 / �
    * 本断言按**新口径**更新（不是放宽）：钉住"只剩这两页、且顺序如此"，
    * 并**反向**钉住那四类排版页签与音色库页签**不再出现**（防止有人又加回来）。
    */
-  check('⑥a/adj788/adj1327 设置面板恒显示「嵌入版」「说明」两页，第 3 页「诊断」由「显示诊断信息」开关控制（默认关）',
-    /export const SETTINGS_TABS: SettingsTabId\[\] = \['嵌入版', '说明'\]/.test(settingsSrc) &&
+  check('⑥a/adj788/adj1327/adj1328 设置面板恒显示「设置」「嵌入版」「说明」三页（设置页最前），第 4 页「诊断」由「显示诊断信息」开关控制（默认关）',
+    /export const SETTINGS_TABS: SettingsTabId\[\] = \['设置', '嵌入版', '说明'\]/.test(settingsSrc) &&
       /export const DIAGNOSTICS_TAB: SettingsTabId = '诊断'/.test(settingsSrc) &&
       /settingsTabs\(this\.plugin\.settings\.showDiagnostics === true\)/.test(settingsSrc) &&
+      /private renderSettings\(host: HTMLElement\)/.test(settingsSrc) &&
       /ijipu-settings-tabs/.test(settingsSrc) && /ijipu-settings-tab/.test(cssSrc))
   /**
    * adj724b（用户要求）：**「打开 .jps 的方式」下拉**——四种方式齐全，且**默认是"右侧栏"**。
@@ -4590,8 +4591,8 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
   // 取出 renderDiagnostics 的函数体（到下一个同缩进的 `}` 为止）
   const i788 = st788.indexOf('private renderDiagnostics(')
   const body788 = i788 < 0 ? '' : st788.slice(i788, st788.indexOf('\n  }', i788) + 4)
-  check('adj788/adj1327 「诊断」页签集中运行期诊断（默认隐藏、开开关才出现），且只留整体性信息（构建信息 + 嵌入版本地服务）',
-    /export const SETTINGS_TABS: SettingsTabId\[\] = \['嵌入版', '说明'\]/.test(st788) &&
+  check('adj788/adj1327  「诊断」页签集中运行期诊断（默认隐藏、开开关才出现），且只留整体性信息（构建信息 + 嵌入版本地服务）',
+    /export const SETTINGS_TABS: SettingsTabId\[\] = \['设置', '嵌入版', '说明'\]/.test(st788) &&
       /export const DIAGNOSTICS_TAB: SettingsTabId = '诊断'/.test(st788) &&
       /if \(this\.activeTab === '诊断'\) this\.renderDiagnostics\(panel\)/.test(st788) &&
       body788.length > 400 &&
@@ -4612,18 +4613,22 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
         st788.slice(st788.indexOf('private renderAbout('), st788.indexOf('private renderDiagnostics(')),
       ))
   /**
-   * adj1327（用户 2026-12-11）：开关在「说明」页，名字「显示诊断信息」，**默认不选中**。
-   * 判据钉三件事：① 开关确实在 `renderAbout` 段内；② 读的值是 `settings.showDiagnostics === true`
-   * （缺省 undefined ⇒ 关）；③ onChange 会保存设置并重建页签（`this.update()`）。
+   * adj1327（用户 2026-12-11）：开关名字「显示诊断信息」，**默认不选中**；
+   * adj1328（用户 2026-12-11）：「说明」页只留说明/关于，开关等设置项移到新「设置」页。
+   * 判据钉三件事：① 开关确实在 `renderSettings` 段内（不在 `renderAbout` 里）；
+   * ② 读的值是 `settings.showDiagnostics === true`（缺省 undefined ⇒ 关）；
+   * ③ onChange 会保存设置并重建页签（`this.update()`）。
    */
-  const about788 = st788.slice(st788.indexOf('private renderAbout('), st788.indexOf('private renderDiagnostics('))
-  check("adj1327 「说明」页有「显示诊断信息」开关：默认关、onChange 保存并重画（关掉时退回「说明」）",
-    /setName\('显示诊断信息'\)/.test(about788) &&
-      /setValue\(this\.plugin\.settings\.showDiagnostics === true\)/.test(about788) &&
-      /this\.plugin\.settings\.showDiagnostics = value/.test(about788) &&
-      /saveSettings\(\{ from: 'settingsTab' \}\)/.test(about788) &&
-      /this\.update\(\)/.test(about788) &&
-      /this\.activeTab === DIAGNOSTICS_TAB/.test(about788))
+  const settings788 = st788.slice(st788.indexOf('private renderSettings('), st788.indexOf('private renderEmbed('))
+  const aboutOnly788 = st788.slice(st788.indexOf('private renderAbout('), st788.indexOf('private renderDiagnostics('))
+  check("adj1327/adj1328 「设置」页有「显示诊断信息」开关：默认关、onChange 保存并重画（关掉时退回「设置」），且「说明」页不再有它",
+    /setName\('显示诊断信息'\)/.test(settings788) &&
+      /setValue\(this\.plugin\.settings\.showDiagnostics === true\)/.test(settings788) &&
+      /this\.plugin\.settings\.showDiagnostics = value/.test(settings788) &&
+      /saveSettings\(\{ from: 'settingsTab' \}\)/.test(settings788) &&
+      /this\.update\(\)/.test(settings788) &&
+      /this\.activeTab === DIAGNOSTICS_TAB/.test(settings788) &&
+      !/setName\('显示诊断信息'\)/.test(aboutOnly788))
   check('adj788 点击诊断块即复制「标题 + 内容」，并有"一键复制全部"；键盘也能触发',
     // ⚠ 别用「模板字面量的精确文本」做判据（转义/换行极易写错，本轮就踩了 ✗）——
     //   改判"语义片段"：拼标题、写剪贴板、提示、可点/可键盘。
@@ -6829,7 +6834,7 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
    *   （本 bug 里 `if (诊断) … else renderEmbed` 那两句**各自都还在**，只是少了连词）。
    */
   const chainOk922 = (src: string): boolean =>
-    /if \(this\.activeTab === '说明'\) this\.renderAbout\(panel\)\s*\n\s*else if \(this\.activeTab === '诊断'\) this\.renderDiagnostics\(panel\)\s*\n\s*else this\.renderEmbed\(panel\)/.test(
+    /if \(this\.activeTab === '设置'\) this\.renderSettings\(panel\)\s*\n\s*else if \(this\.activeTab === '说明'\) this\.renderAbout\(panel\)\s*\n\s*else if \(this\.activeTab === '诊断'\) this\.renderDiagnostics\(panel\)\s*\n\s*else this\.renderEmbed\(panel\)/.test(
       dispatch922(src),
     )
   /** 取某个 `private xxx(host: HTMLElement): void {` 的函数体（到方法结尾的 `\n  }`） */
@@ -6845,16 +6850,16 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
    * （`containerEl` 只该由 `display()` 用来建品牌头 / 页签栏 / `panel`：页签内容一律进 `host`）。
    */
   const hostOnly922 = (src: string): boolean =>
-    ['renderEmbed', 'renderAbout', 'renderDiagnostics'].every((n) => {
+    ['renderSettings', 'renderEmbed', 'renderAbout', 'renderDiagnostics'].every((n) => {
       const body = fnBody922(src, n)
       return body.length > 0 && /\bhost\b/.test(body) && !/this\.containerEl|containerEl\.(create|append)/.test(body)
     })
 
-  check('adj922 源码：设置页三页签的分派是**一条 if / else if / else 链**（说明 │ 诊断 │ 其余=嵌入版，互斥）——缺 else 就会一次建两页',
+  check('adj922/adj1328 源码：设置页四页签的分派是**一条 if / else if / else 链**（设置 │ 说明 │ 诊断 │ 其余=嵌入版，互斥）——缺 else 就会一次建两页',
     chainOk922(settingsCode922))
   check("adj922 源码负对照：把 `else if (this.activeTab === '诊断')` 改回**缺 else 的两句**（= 用户报障时的原样）⇒ **同一条判据判假**",
     !chainOk922(settingsCode922.replace("else if (this.activeTab === '诊断')", "if (this.activeTab === '诊断')")))
-  check('adj922 源码：renderEmbed / renderAbout / renderDiagnostics 都**只往自己的 host 追加**，一处都不碰共享 containerEl',
+  check('adj922/adj1328 源码：renderSettings / renderEmbed / renderAbout / renderDiagnostics 都**只往自己的 host 追加**，一处都不碰共享 containerEl',
     hostOnly922(settingsCode922))
   check('adj922 源码负对照：往 renderAbout 里塞一句 `this.containerEl.createDiv(…)`（= append 到共享容器的形态）⇒ **同一条判据判假**',
     !hostOnly922(settingsCode922.replace('this.renderAboutTail(host)', "this.containerEl.createDiv({ cls: 'x' })\n    this.renderAboutTail(host)")))
@@ -6893,17 +6898,20 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
 
   /** 判据③（实测）：三页签的 item **两两不交叉**；且「说明」里赞赏图是该面板的**最后一个**子元素 */
   const noCross922 = (rows: Row922[]): boolean => {
-    if (rows.length !== 3) return false
+    if (rows.length !== 4) return false
     const about = rows.find((r) => r.tab === '说明')
     const embed = rows.find((r) => r.tab === '嵌入版')
     const diag = rows.find((r) => r.tab === '诊断')
-    if (!about || !embed || !diag) return false
+    const settings = rows.find((r) => r.tab === '设置')
+    if (!about || !embed || !diag || !settings) return false
     const inter = (a: string[], b: string[]): string[] => a.filter((x) => b.includes(x))
     const qrIdx = about.panelChildren.indexOf('ijipu-donate-qr-wrap')
+    const names = [about.names, embed.names, diag.names, settings.names]
+    let disjoint = true
+    for (let a = 0; a < names.length; a += 1)
+      for (let b = a + 1; b < names.length; b += 1) if (inter(names[a], names[b]).length > 0) disjoint = false
     return (
-      inter(about.names, embed.names).length === 0 &&
-      inter(about.names, diag.names).length === 0 &&
-      inter(embed.names, diag.names).length === 0 &&
+      disjoint &&
       about.qr === 1 &&
       qrIdx >= 0 &&
       qrIdx === about.panelChildren.length - 1
@@ -6981,14 +6989,15 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
         body.replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'),
       ) as Probe922Rows
       /**
-       * adj1327：`default` 必须是两页（诊断默认隐藏），`diag` 必须是三页（开关打开才有）——
-       * 这一层是"夹具真的量到了两套"的自检；页面之间的交叉判据仍在下面按 `diag` 走。
+       * adj1327/adj1328：`default` 必须是三页（「设置」「嵌入版」「说明」，诊断默认隐藏），
+       * `diag` 必须是四页（开关打开才有诊断）——这一层是"夹具真的量到了两套"的自检；
+       * 页面之间的交叉判据仍在下面按 `diag` 走。
        */
       if (!rows || !Array.isArray(rows.default) || !Array.isArray(rows.diag))
         return { bad: '量到的不是 {default, diag} 两套：' + JSON.stringify(rows).slice(0, 120) }
       if (!rows.toggle || !Array.isArray(rows.toggle.before))
         return { bad: '没量到开关实测（toggle 字段缺失）：' + JSON.stringify(rows).slice(0, 120) }
-      if (rows.diag.length !== 3 || rows.default.length !== 2)
+      if (rows.diag.length !== 4 || rows.default.length !== 3)
         return { bad: '页签数不对（default=' + rows.default.length + '，diag=' + rows.diag.length + '）' }
       return rows
     } catch (e) {
@@ -7031,7 +7040,7 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
     lv922 !== null && noCross922(lv922),
     fmt922(lv922),
   )
-  check('adj922 实测（无头浏览器 + **真的** `src/settings.ts`）：三页签的 item **两两不交叉**，且「说明」面板里赞赏图是**最后一个**子元素（= 用户看到的那串"多出来的"不在了）',
+  check('adj922/adj1328 实测（无头浏览器 + **真的** `src/settings.ts`）：四个页签的 item **两两不交叉**，且「说明」面板里赞赏图是**最后一个**子元素（= 用户看到的那串"多出来的"不在了）',
     c922a, d922a)
   const [c922b, d922b] = judged922(
     ng922 !== null && !noCross922(ng922) && extra922.length >= 5,
@@ -7047,14 +7056,14 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
   check('adj922 实测：多出来的那几条**正是「嵌入版」页签自己的 item**（逐条比对，不是"多了一点东西"）', c922c, d922c)
   const [c922d, d922d] = judged922(
     lv922 !== null &&
-      lv922.length === 3 &&
+      lv922.length === 4 &&
       lv922.every((r) => r.itemCount >= 1) &&
       namesOf922(lv922, '说明').length >= 1 &&
       (lv922.find((r) => r.tab === '说明')?.qr ?? 0) === 1 &&
-      (lv922[0]?.buttons ?? []).join(',') === '嵌入版,说明,诊断',
+      (lv922[0]?.buttons ?? []).join(',') === '设置,嵌入版,说明,诊断',
     fmt922(lv922),
   )
-  check('adj922 实测夹具自检：三个页签按钮都在、每页都真的建出了 item、「说明」里也有赞赏图 —— 免得"没跑到"被当成"没问题"',
+  check('adj922/adj1328 实测夹具自检：四个页签按钮都在、每页都真的建出了 item、「说明」里也有赞赏图 —— 免得"没跑到"被当成"没问题"',
     c922d, d922d)
   /**
    * adj1327（用户 2026-12-11 要求）：**诊断页签默认隐藏、开开关才出现**。
@@ -7063,12 +7072,12 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
    */
   const [c1327, d1327] = judged922(
     lvDefault922 !== null &&
-      lvDefault922.length === 2 &&
-      (lvDefault922[0]?.buttons ?? []).join(',') === '嵌入版,说明' &&
+      lvDefault922.length === 3 &&
+      (lvDefault922[0]?.buttons ?? []).join(',') === '设置,嵌入版,说明' &&
       lvDefault922.every((r) => r.tab !== '诊断' && r.itemCount >= 1),
     '默认（开关关）= ' + (lvDefault922?.map((r) => r.tab + '=' + r.itemCount).join(' / ') ?? '未测'),
   )
-  check('adj1327 实测：开关默认关 ⇒ 只建「嵌入版」「说明」两页（诊断页签的按钮都不存在）；开关开 ⇒ 三页（上一节）',
+  check('adj1327/adj1328 实测：开关默认关 ⇒ 只建「设置」「嵌入版」「说明」三页（诊断页签的按钮都不存在）；开关开 ⇒ 四页（上一节）',
     c1327, d1327)
   /**
    * adj1327 实测（**真点开关**）——不是"源码里写了 onChange"就算数：
@@ -7084,14 +7093,14 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
         '；写回=' + String(t.savedOn) + '/' + String(t.savedOff)
   const [c1327c, d1327c] = judged922(
     tg1327 !== null &&
-      tg1327.before.join(',') === '嵌入版,说明' &&
-      tg1327.afterOn.join(',') === '嵌入版,说明,诊断' &&
+      tg1327.before.join(',') === '设置,嵌入版,说明' &&
+      tg1327.afterOn.join(',') === '设置,嵌入版,说明,诊断' &&
       tg1327.savedOn &&
-      tg1327.afterOff.join(',') === '嵌入版,说明' &&
+      tg1327.afterOff.join(',') === '设置,嵌入版,说明' &&
       tg1327.savedOff,
     fmt1327(tg1327),
   )
-  check('adj1327 实测（在「说明」页真点两下开关）：「显示诊断信息」默认不选中；点开 ⇒「诊断」按钮出现且设置写回；再点关 ⇒ 回两页',
+  check('adj1327/adj1328 实测（在「设置」页真点两下开关）：「显示诊断信息」默认不选中；点开 ⇒「诊断」按钮出现且设置写回；再点关 ⇒ 回三页',
     c1327c, d1327c)
   const [c922e, d922e] = judged922(
     !namesOf922(lv922, '说明').includes('嵌入版通道（导出图片 / MIDI 需要）'),

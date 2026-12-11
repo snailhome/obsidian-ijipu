@@ -39,18 +39,22 @@ import type IJipuPlugin from './main'
 // 不再给「在浏览器打开」外链 —— 所以这里也不需要 `DONATE_URL` 常量了。
 // adj738：`frontmatterKey` 的转出随"笔记 frontmatter 层"一并删除。
 
-/** 设置页签（adj631：一屏一组，减少滚动；adj724b：只剩两页） */
-export type SettingsTabId = '嵌入版' | '说明' | '诊断'
+/** 设置页签（adj631：一屏一组，减少滚动；adj1328：新增「设置」页，排在「嵌入版」前） */
+export type SettingsTabId = '设置' | '嵌入版' | '说明' | '诊断'
 /**
  * adj1327（用户 2026-12-11 要求）：**诊断页签默认不显示**。
  *
  * 原话：「在说明里添加一个显示诊断信息选项，默认不选中。当选中时，才显示诊断页签，未选中时，隐藏诊断页签」。
  * 理由：多数用户只关心"怎么用"，诊断块再整洁也是噪声；只有反馈问题的人才需要它。
  *
- * ⇒ 恒显示的两页是 `SETTINGS_TABS`；「诊断」由 `settingsTabs(showDiagnostics)` 追加。
+ * ⇒ 恒显示的三页是 `SETTINGS_TABS`；「诊断」由 `settingsTabs(showDiagnostics)` 追加。
  *   页签按钮、`paintActive` 的分派都读同一个函数，避免"按钮建了、内容没建"这类两套判断。
+ *
+ * adj1328（用户 2026-12-11 要求）：**「说明」页只留说明/关于/品牌/作者**。
+ *   原来塞在说明页里的「显示诊断信息」「导出范围」「图片分辨率」都是**针对笔记里谱子的设置**，
+ *   放在说明页不伦不类 ⇒ 新增「设置」页签（排在「嵌入版」前）承载它们。
  */
-export const SETTINGS_TABS: SettingsTabId[] = ['嵌入版', '说明']
+export const SETTINGS_TABS: SettingsTabId[] = ['设置', '嵌入版', '说明']
 /** 受开关控制的第三个页签 */
 export const DIAGNOSTICS_TAB: SettingsTabId = '诊断'
 
@@ -61,8 +65,8 @@ export function settingsTabs(showDiagnostics: boolean): SettingsTabId[] {
 
 export class IJipuSettingTab extends PluginSettingTab {
   plugin: IJipuPlugin
-  /** 当前页签（会话内保持：重画/切走再回来都停在同一页）；adj724b：默认停在「嵌入版」 */
-  private activeTab: SettingsTabId = '嵌入版'
+  /** 当前页签（会话内保持：重画/切走再回来都停在同一页）；adj1328：默认停在「设置」 */
+  private activeTab: SettingsTabId = '设置'
 
   constructor(app: App, plugin: IJipuPlugin) {
     super(app, plugin)
@@ -92,7 +96,7 @@ export class IJipuSettingTab extends PluginSettingTab {
     const tabs = new Map<SettingsTabId, HTMLButtonElement>()
     // adj1327：诊断页签是否出现只由这一个开关决定
     const visibleTabs = settingsTabs(this.plugin.settings.showDiagnostics === true)
-    if (!visibleTabs.includes(this.activeTab)) this.activeTab = '说明'
+    if (!visibleTabs.includes(this.activeTab)) this.activeTab = '设置'
     const paintActive = (): void => {
       for (const [id, btn] of tabs) btn.toggleClass('is-active', id === this.activeTab)
       panel.empty()
@@ -106,8 +110,12 @@ export class IJipuSettingTab extends PluginSettingTab {
        * 写法与 `configDialog.ts` 的页签分派同款（那里是 `if … else …`）——页签只能命中一支。
        *
        * adj724b：排版/音色设置**只在嵌入版 iJipu 里改**，本页不重复提供（这里只管本页怎么分派）。
+       *
+       * adj1328：分派链按页签顺序排——「设置」→「说明」→「诊断」→ 其余=「嵌入版」。
+       * 新增「设置」分支同样必须在链上；若另起一句，切到「设置」时会同时建出「嵌入版」内容。
        */
-      if (this.activeTab === '说明') this.renderAbout(panel)
+      if (this.activeTab === '设置') this.renderSettings(panel)
+      else if (this.activeTab === '说明') this.renderAbout(panel)
       else if (this.activeTab === '诊断') this.renderDiagnostics(panel)
       else this.renderEmbed(panel)
     }
@@ -162,6 +170,93 @@ export class IJipuSettingTab extends PluginSettingTab {
     const text = brand.createDiv({ cls: 'ijipu-settings-brand-text' })
     text.createDiv({ cls: 'ijipu-settings-brand-title', text: '爱记谱（iJipu）' })
     text.createDiv({ cls: 'ijipu-settings-brand-tagline', text: '码即成，谱自现' })
+  }
+
+  /**
+   * 「设置」页签（adj1328，用户 2026-12-11 要求）。
+   *
+   * 这里放**针对笔记里谱子的设置**（导出范围、图片分辨率）与**界面偏好**（显示诊断信息）。
+   * 原来它们混在「说明」页里，用户原话：「说明里只放说明和关于、品牌、作者等信息」。
+   */
+  private renderSettings(host: HTMLElement): void {
+    /**
+     * adj1327（用户 2026-12-11 要求）：**诊断信息默认不显示**。
+     *
+     * 原来是「截图/反馈时请附上构建信息」一行（构建串直接摆在说明页里）。现在诊断整块可藏：
+     * 默认关；打开后顶部多出「诊断」页签（构建信息、嵌入版本地服务状态都在那）。
+     * 开关属 **L1 界面偏好**，只存 `data.json`（`showDiagnostics`），不写进谱面。
+     */
+    new Setting(host)
+      .setName('显示诊断信息')
+      .setDesc(
+        '默认关闭。打开后设置里会出现「诊断」页签，里面有构建/版本信息与嵌入版本地服务的最近错误；' +
+          '反馈问题时打开、直接把诊断块复制给我即可。平时关着，免得调试信息干扰正常设置。',
+      )
+      .addToggle((toggle) => {
+        toggle.setValue(this.plugin.settings.showDiagnostics === true)
+        toggle.onChange((value) => {
+          this.plugin.settings.showDiagnostics = value
+          void this.plugin.saveSettings({ from: 'settingsTab' })
+          // 关掉时若正停在诊断页，先退回「设置」，否则会停在一个已不存在的页签上
+          if (!value && this.activeTab === DIAGNOSTICS_TAB) this.activeTab = '设置'
+          this.update()
+        })
+      })
+
+    /**
+     * adj863（T-3 定稿）/ adj873（默认值改造）：**导出范围** —— 导出/复制时的画布口径。
+     *
+     * 三种口径（用户定名）：
+     *  · **跟随视图**（`view`，**默认**，用户 2026-10-11 定稿）：与当前显示模式一致；
+     *  · **导出页面**（`page`）：整页 + 四周留白 —— 与改动前完全一致；
+     *  · **导出谱面**（`score`）：**墨迹包围盒 + 每边 2px**（不保留页宽）。
+     *
+     * 几何一律走引擎 `rangeBox()`（应用与 CLI 同一份 ✓）；`score` 需要"面板实测到的墨迹盒"，
+     * 量不到时命令会**明确报错并说明原因**（不猜、也不静默退回整页 ✗）。
+     */
+    new Setting(host)
+      .setName('导出范围（导出 / 复制时的画布口径）')
+      .setDesc(
+        '「跟随视图」（默认）= 与当前显示模式一致（谱面模式 ⇒ 按谱面、整页/满宽 ⇒ 按整页）；' +
+          '「导出页面」= 整页 + 四周留白；「导出谱面」= **墨迹包围盒 + 每边 2px**（不保留页宽）。\n' +
+          '与 `⋯ 更多 → 导出范围` 是**同一个值**。选「导出谱面」时，需要先在预览里显示过这份谱' +
+          '（面板会实测墨迹盒）；量不到时会明确报错而不是猜一个尺寸。',
+      )
+      .addDropdown((dd) => {
+        dd.addOption('view', '跟随视图（与当前显示模式一致，默认）')
+        dd.addOption('page', '导出页面（整页 + 留白）')
+        dd.addOption('score', '导出谱面（墨迹 + 每边 2px）')
+        dd.setValue(this.plugin.settings.exportRange ?? DEFAULT_EXPORT_RANGE)
+        dd.onChange((v) => {
+          this.plugin.settings.exportRange = v === 'view' ? 'view' : v === 'score' ? 'score' : 'page'
+          void this.plugin.saveSettings({ from: 'settingsTab' })
+        })
+      })
+
+    /**
+     * adj912（用户 2026-10-13 定稿）：**图片分辨率**（1× / 2× / 4×）—— 与菜单「分辨率」组是**同一个值**。
+     *
+     * 只作用于**位图**出口（「复制图片」与「保存为 PNG」）；SVG 是矢量 ⇒ **不受分辨率影响**
+     * （「复制 SVG 文本」「保存为 SVG」不看这个值）。默认 2×（= 144 DPI），缺省值只在 `types.ts` 定义一处。
+     */
+    new Setting(host)
+      .setName('图片分辨率（复制图片 / 保存为 PNG）')
+      .setDesc(
+        '`1×` = 72 DPI（体积最小，只够屏幕看）；`2×` = 144 DPI（**默认**，常见文档插图足够清晰）；' +
+          '`4×` = 288 DPI（最清晰、体积最大）。\n' +
+          '与 `⋯ 更多 → 分辨率` 是**同一个值**。只作用于**位图**出口（「复制图片」「保存为 PNG」）；' +
+          '「复制 SVG 文本」「保存为 SVG」是**矢量**，不受分辨率影响。',
+      )
+      .addDropdown((dd) => {
+        dd.addOption('1', '1×（72 DPI）')
+        dd.addOption('2', '2×（144 DPI，默认）')
+        dd.addOption('4', '4×（288 DPI）')
+        dd.setValue(String(this.plugin.settings.imageScale ?? DEFAULT_IMAGE_SCALE))
+        dd.onChange((v) => {
+          this.plugin.settings.imageScale = v === '1' ? 1 : v === '4' ? 4 : 2
+          void this.plugin.saveSettings({ from: 'settingsTab' })
+        })
+      })
   }
 
   /**
@@ -310,7 +405,7 @@ export class IJipuSettingTab extends PluginSettingTab {
     )
   }
 
-  /** 「说明」页签：设置写在哪 + 构建信息 + 运行期诊断 */
+  /** 「说明」页签：只放说明与关于/品牌/作者信息（adj1328：设置项已移到「设置」页） */
   private renderAbout(host: HTMLElement): void {
     new Setting(host)
       .setName('设置优先级（源内最高）')
@@ -319,85 +414,6 @@ export class IJipuSettingTab extends PluginSettingTab {
           '点谱面工具条的「设置」按钮改排版时，插件会把差异写回 ② —— 所以**每一份谱都是自包含的**：' +
           '把源码复制给别人，看到的排版与你一致。',
       )
-
-    /**
-     * adj1327（用户 2026-12-11 要求）：**诊断信息默认不显示**。
-     *
-     * 原来是「截图/反馈时请附上构建信息」一行（构建串直接摆在说明页里）。现在诊断整块可藏：
-     * 默认关；打开后顶部多出「诊断」页签（构建信息、嵌入版本地服务状态都在那）。
-     * 开关属 **L1 界面偏好**，只存 `data.json`（`showDiagnostics`），不写进谱面。
-     */
-    new Setting(host)
-      .setName('显示诊断信息')
-      .setDesc(
-        '默认关闭。打开后设置里会出现「诊断」页签，里面有构建/版本信息与嵌入版本地服务的最近错误；' +
-          '反馈问题时打开、直接把诊断块复制给我即可。平时关着，免得调试信息干扰正常设置。',
-      )
-      .addToggle((toggle) => {
-        toggle.setValue(this.plugin.settings.showDiagnostics === true)
-        toggle.onChange((value) => {
-          this.plugin.settings.showDiagnostics = value
-          void this.plugin.saveSettings({ from: 'settingsTab' })
-          // 关掉时若正停在诊断页，先退回「说明」，否则会停在一个已不存在的页签上
-          if (!value && this.activeTab === DIAGNOSTICS_TAB) this.activeTab = '说明'
-          this.update()
-        })
-      })
-
-    /**
-     * adj863（T-3 定稿）/ adj873（默认值改造）：**导出范围** —— 导出/复制时的画布口径。
-     *
-     * 三种口径（用户定名）：
-     *  · **跟随视图**（`view`，**默认**，用户 2026-10-11 定稿）：与当前显示模式一致；
-     *  · **导出页面**（`page`）：整页 + 四周留白 —— 与改动前完全一致；
-     *  · **导出谱面**（`score`）：**墨迹包围盒 + 每边 2px**（不保留页宽）。
-     *
-     * 几何一律走引擎 `rangeBox()`（应用与 CLI 同一份 ✓）；`score` 需要"面板实测到的墨迹盒"，
-     * 量不到时命令会**明确报错并说明原因**（不猜、也不静默退回整页 ✗）。
-     */
-    new Setting(host)
-      .setName('导出范围（导出 / 复制时的画布口径）')
-      .setDesc(
-        '「跟随视图」（默认）= 与当前显示模式一致（谱面模式 ⇒ 按谱面、整页/满宽 ⇒ 按整页）；' +
-          '「导出页面」= 整页 + 四周留白；「导出谱面」= **墨迹包围盒 + 每边 2px**（不保留页宽）。\n' +
-          '与 `⋯ 更多 → 导出范围` 是**同一个值**。选「导出谱面」时，需要先在预览里显示过这份谱' +
-          '（面板会实测墨迹盒）；量不到时会明确报错而不是猜一个尺寸。',
-      )
-      .addDropdown((dd) => {
-        dd.addOption('view', '跟随视图（与当前显示模式一致，默认）')
-        dd.addOption('page', '导出页面（整页 + 留白）')
-        dd.addOption('score', '导出谱面（墨迹 + 每边 2px）')
-        dd.setValue(this.plugin.settings.exportRange ?? DEFAULT_EXPORT_RANGE)
-        dd.onChange((v) => {
-          this.plugin.settings.exportRange = v === 'view' ? 'view' : v === 'score' ? 'score' : 'page'
-          void this.plugin.saveSettings({ from: 'settingsTab' })
-        })
-      })
-
-    /**
-     * adj912（用户 2026-10-13 定稿）：**图片分辨率**（1× / 2× / 4×）—— 与菜单「分辨率」组是**同一个值**。
-     *
-     * 只作用于**位图**出口（「复制图片」与「保存为 PNG」）；SVG 是矢量 ⇒ **不受分辨率影响**
-     * （「复制 SVG 文本」「保存为 SVG」不看这个值）。默认 2×（= 144 DPI），缺省值只在 `types.ts` 定义一处。
-     */
-    new Setting(host)
-      .setName('图片分辨率（复制图片 / 保存为 PNG）')
-      .setDesc(
-        '`1×` = 72 DPI（体积最小，只够屏幕看）；`2×` = 144 DPI（**默认**，常见文档插图足够清晰）；' +
-          '`4×` = 288 DPI（最清晰、体积最大）。\n' +
-          '与 `⋯ 更多 → 分辨率` 是**同一个值**。只作用于**位图**出口（「复制图片」「保存为 PNG」）；' +
-          '「复制 SVG 文本」「保存为 SVG」是**矢量**，不受分辨率影响。',
-      )
-      .addDropdown((dd) => {
-        dd.addOption('1', '1×（72 DPI）')
-        dd.addOption('2', '2×（144 DPI，默认）')
-        dd.addOption('4', '4×（288 DPI）')
-        dd.setValue(String(this.plugin.settings.imageScale ?? DEFAULT_IMAGE_SCALE))
-        dd.onChange((v) => {
-          this.plugin.settings.imageScale = v === '1' ? 1 : v === '4' ? 4 : 2
-          void this.plugin.saveSettings({ from: 'settingsTab' })
-        })
-      })
 
     /**
      * adj788（用户要求）：**运行期诊断全部搬到「诊断」页签**（见 `renderDiagnostics`），

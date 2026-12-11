@@ -17,7 +17,7 @@
 /** 只要求"能 new、能 display"——真类是 `src/settings.ts` 的 `IJipuSettingTab`（浏览器包里同一个类） */
 type SettingTabCtor = new (app: unknown, plugin: unknown) => { containerEl: HTMLElement; display: () => void }
 
-const TABS = ['嵌入版', '说明', '诊断']
+const TABS = ['设置', '嵌入版', '说明', '诊断']
 
 /** 夹具的假宿主：只给设置页会读到的东西（真值形态照抄 `main.ts` 的字段名） */
 function makeHost(showDiagnostics: boolean): {
@@ -93,12 +93,12 @@ export function runSettingsProbe(IJipuSettingTab: SettingTabCtor): void {
     }
   }
   /**
-   * adj1327 实测：在「说明」页把「显示诊断信息」开关**真的点两下**——
-   * 第一下 ⇒ 多出「诊断」页签且设置写回；第二下 ⇒ 回到两页。
+   * adj1327 实测：在「设置」页把「显示诊断信息」开关**真的点两下**——
+   * 第一下 ⇒ 多出「诊断」页签且设置写回；第二下 ⇒ 回到三页。
    * 这条不靠"源码里写了 onChange"，靠 DOM 里点出来的结果。
    */
   const toggleCase = (): unknown => {
-    const { containerEl, host } = buildTab('说明', false)
+    const { containerEl, host } = buildTab('设置', false)
     const buttons = (): (string | null)[] =>
       Array.from(containerEl.querySelectorAll('button.ijipu-settings-tab')).map((b) => b.textContent)
     const checkbox = (): HTMLInputElement | null => {
@@ -108,7 +108,7 @@ export function runSettingsProbe(IJipuSettingTab: SettingTabCtor): void {
     }
     const before = buttons()
     const box1 = checkbox()
-    if (!box1) throw new Error('夹具：说明页找不到「显示诊断信息」开关')
+    if (!box1) throw new Error('夹具：设置页找不到「显示诊断信息」开关')
     box1.click()
     const afterOn = buttons()
     const checkedOn = checkbox()?.checked === true
@@ -124,11 +124,11 @@ export function runSettingsProbe(IJipuSettingTab: SettingTabCtor): void {
   if (out) {
     /**
      * adj1327：两套量法——
-     *  · `default`：开关关着（默认）⇒ 按钮应只有「嵌入版」「说明」；
-     *  · `diag`：开关打开 ⇒ 三页都在，原 adj922 的交叉/顺序断言继续用这一套。
+     *  · `default`：开关关着（默认）⇒ 按钮应只有「设置」「嵌入版」「说明」；
+     *  · `diag`：开关打开 ⇒ 四页都在，原 adj922 的交叉/顺序断言继续用这一套。
      */
     out.textContent = JSON.stringify({
-      default: ['嵌入版', '说明'].map((tab) => measure(tab, false)),
+      default: ['设置', '嵌入版', '说明'].map((tab) => measure(tab, false)),
       diag: TABS.map((tab) => measure(tab, true)),
       toggle: toggleCase(),
     })
