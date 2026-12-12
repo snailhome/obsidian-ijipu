@@ -1,3 +1,17 @@
+# 爱记谱 iJipu 0.53.3
+
+> **修补版（PATCH）**：嵌入版重出 —— 命令行手册示例里的版本号跟着 iJipu **0.87.1** 一起更新。
+
+## 变更
+
+- **嵌入版重出**：`0.87.1`（示例输出里的 `iJipu 0.87.1` 与 `"generator": "ijipu 0.87.1"` 已同步）。
+- 插件代码与设置无改动。
+
+### English
+
+- **Embedded app rebuilt** from iJipu 0.87.1 so the CLI examples show `iJipu 0.87.1`.
+- No plugin code or settings changes.
+
 # 爱记谱 iJipu 0.53.2
 
 > **修补版（PATCH）**：只把**嵌入版**跟到 iJipu **0.87.1**（修官网英文顶栏被挤爆）。插件自身界面无改动。
