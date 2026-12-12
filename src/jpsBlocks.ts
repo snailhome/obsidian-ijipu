@@ -20,6 +20,9 @@
  *  · 嵌套/连续围栏按顺序配对，不递归。
  */
 
+// 显示给用户的提示句要跟着界面语言走（i18n 只依赖语言表，没有 Obsidian / DOM 依赖 ⇒ 纯函数性质不变）
+import { t } from './i18n'
+
 /** 一个 ```jps 代码块在**文档里的行号范围**（1-based，闭区间） */
 export type JpsBlockRange = {
   /** 开栏行（```jps 这一行） */
@@ -113,8 +116,8 @@ export function modeParamWarning(infoLine: string): string | null {
   const val = hit[1].toLowerCase()
   if (val === 'p' || val === 'page' || val === 'w' || val === 'width' || val === 's' || val === 'score') return null
   if (val === 'full')
-    return '`v=full` 有歧义（既可读作"满宽"也可读作"整页"），已忽略；满宽请写 `v=w`，整页请写 `v=p`'
-  return `认不出显示模式 \`v=${hit[1]}\`，已忽略；可用 \`v=p\`（整页）/ \`v=w\`（满宽）/ \`v=s\`（谱面）`
+    return t('`v=full` 有歧义（既可读作"满宽"也可读作"整页"），已忽略；满宽请写 `v=w`，整页请写 `v=p`')
+  return t('认不出显示模式 `v={val}`，已忽略；可用 `v=p`（整页）/ `v=w`（满宽）/ `v=s`（谱面）', { val: hit[1] })
 }
 
 /**

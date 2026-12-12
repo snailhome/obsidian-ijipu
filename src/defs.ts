@@ -17,6 +17,8 @@
 import { Setting } from 'obsidian'
 import { defaultPageConfig, SCORE_FONT_OPTIONS, SEGMENT_ROW_GAP_DEFAULT, configValuesEqual, isDefaultConfigValue, type PageConfig } from '@ijipu/engine'
 import { clampNum, rangeOf } from './numRanges'
+// adj1333：下拉选项的显示文案（label 是模块级常量里的中文原文，**显示时才翻译**）
+import { t } from './i18n'
 
 export type FieldKey = keyof PageConfig
 export type FieldValue = PageConfig[FieldKey]
@@ -167,7 +169,7 @@ export function addConfigControl(row: Setting, def: SettingDef, cur: unknown, sa
     row.addDropdown((dd) => {
       // adj1332：去掉 `def.options!`（审核「unnecessary assertion」）——select 类型必有 options，
       // 但写 `?.` 既满足类型又不靠断言
-      def.options?.forEach((o) => dd.addOption(o.value, o.label))
+      def.options?.forEach((o) => dd.addOption(o.value, t(o.label)))
       dd.setValue(String(cur)).onChange((v) => save(def.key, def.key === 'lianyinxian_type' ? Number(v) : v))
     })
   } else if (def.type === 'toggle') {

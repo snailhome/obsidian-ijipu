@@ -43,6 +43,7 @@ import {
   type PageConfig,
   type RenderAssets,
 } from '@ijipu/engine'
+import { t } from './i18n'
 
 /** 引擎要的一张图 */
 export interface PluginAsset {
@@ -116,7 +117,7 @@ export function overlayAssetsFor(
       })
       .catch((err: unknown) => {
         // 解析整体失败（非单张图的问题）：也要说出来，不静默
-        const msg = `水印/背景图读取失败：${err instanceof Error ? err.message : String(err)}`
+        const msg = t('水印/背景图读取失败：{error}', { error: err instanceof Error ? err.message : String(err) })
         if (!notified.has(msg)) {
           notified.add(msg)
           new Notice(msg, 6000)
@@ -191,8 +192,8 @@ async function loadAssets(
 ): Promise<RenderAssets> {
   const out: RenderAssets = {}
   const [wm, bg] = await Promise.all([
-    refs.wm === '' ? Promise.resolve(null) : resolveOne(app, refs.wm, sourceVaultPath, '水印图'),
-    refs.bg === '' ? Promise.resolve(null) : resolveOne(app, refs.bg, sourceVaultPath, '背景图'),
+    refs.wm === '' ? Promise.resolve(null) : resolveOne(app, refs.wm, sourceVaultPath, t('水印图')),
+    refs.bg === '' ? Promise.resolve(null) : resolveOne(app, refs.bg, sourceVaultPath, t('背景图')),
   ])
   if (wm !== null) out.wm = wm
   if (bg !== null) out.bg = bg
@@ -207,7 +208,7 @@ async function resolveOne(
   who: string,
 ): Promise<PluginAsset | null> {
   const fail = (why: string): null => {
-    const msg = `${who}：${why}`
+    const msg = t('{who}：{why}', { who, why })
     if (!notified.has(msg)) {
       notified.add(msg)
       new Notice(msg, 6000)
@@ -215,30 +216,34 @@ async function resolveOne(
     return null
   }
   const target = pluginAssetTarget(raw, sourceVaultPath)
-  if (target === null) return fail('路径为空或不合法')
+  if (target === null) return fail(t('路径为空或不合法'))
   if (!isAllowedAssetPath(target.kind === 'link' ? target.link : target.path)) {
-    return fail(`只支持 png / jpg / jpeg / webp / gif / bmp 图片：${target.kind === 'link' ? target.link : target.path}`)
+    return fail(
+      t('只支持 png / jpg / jpeg / webp / gif / bmp 图片：{path}', {
+        path: target.kind === 'link' ? target.link : target.path,
+      }),
+    )
   }
   let bytes: ArrayBuffer
   try {
     if (target.kind === 'link') {
       const dest = app.metadataCache.getFirstLinkpathDest(target.link, target.source)
-      if (dest === null) return fail(`未找到图片：[[${target.link}]]`)
+      if (dest === null) return fail(t('未找到图片：[[{link}]]', { link: target.link }))
       bytes = await app.vault.readBinary(dest)
     } else {
-      if (!(await app.vault.adapter.exists(target.path))) return fail(`未找到图片：${target.path}`)
+      if (!(await app.vault.adapter.exists(target.path))) return fail(t('未找到图片：{path}', { path: target.path }))
       bytes = await app.vault.adapter.readBinary(target.path)
     }
   } catch (e) {
-    return fail(`读取失败：${e instanceof Error ? e.message : String(e)}`)
+    return fail(t('读取失败：{error}', { error: e instanceof Error ? e.message : String(e) }))
   }
   if (bytes.byteLength > MAX_ASSET_BYTES) {
-    return fail(`图片超过 ${Math.round(MAX_ASSET_BYTES / 1024 / 1024)}MB 上限`)
+    return fail(t('图片超过 {mb}MB 上限', { mb: Math.round(MAX_ASSET_BYTES / 1024 / 1024) }))
   }
   try {
     return await decodeToAsset(new Uint8Array(bytes), mimeOf(target.kind === 'link' ? target.link : target.path))
   } catch (e) {
-    return fail(`图片解码失败（可能不是有效图片）：${e instanceof Error ? e.message : String(e)}`)
+    return fail(t('图片解码失败（可能不是有效图片）：{error}', { error: e instanceof Error ? e.message : String(e) }))
   }
 }
 
@@ -255,7 +260,7 @@ async function decodeToAsset(bytes: Uint8Array, mime: string): Promise<PluginAss
     await img.decode()
     const nw = img.naturalWidth
     const nh = img.naturalHeight
-    if (!(nw > 0 && nh > 0)) throw new Error('量不到图片尺寸')
+    if (!(nw > 0 && nh > 0)) throw new Error(t('量不到图片尺寸'))
     const long = Math.max(nw, nh)
     const scale = long > ASSET_MAX_EDGE ? ASSET_MAX_EDGE / long : 1
     const needResize = scale < 1
@@ -269,11 +274,11 @@ async function decodeToAsset(bytes: Uint8Array, mime: string): Promise<PluginAss
     canvas.width = w
     canvas.height = h
     const ctx = canvas.getContext('2d')
-    if (ctx === null) throw new Error('拿不到 2D 画布上下文')
+    if (ctx === null) throw new Error(t('拿不到 2D 画布上下文'))
     ctx.drawImage(img, 0, 0, w, h)
     // WebP 支持透明；引擎/浏览器不支持该类型时 `toDataURL` 会按规范退回 PNG ✓
     const href = canvas.toDataURL('image/webp', ASSET_REENCODE_QUALITY)
-    if (!href.startsWith('data:image/')) throw new Error('重编码失败')
+    if (!href.startsWith('data:image/')) throw new Error(t('重编码失败'))
     return { href, w, h }
   } finally {
     URL.revokeObjectURL(url)

@@ -20,6 +20,7 @@
 import { App, Modal, Setting } from 'obsidian'
 import { defaultConfigForReset, type PageConfig } from '@ijipu/engine'
 import { DEFS, GROUPS, addConfigControl, readDef, writeDef } from './defs'
+import { t as t } from './i18n'
 
 /** 保存去向：谱面源码（# jps-config，只写本次改动） / 谱面源码（随谱固化 = 非默认项全量） / 插件设置（本库全局默认） */
 export type ConfigTarget = 'score' | 'score-full' | 'plugin'
@@ -55,14 +56,14 @@ export class ConfigDialog extends Modal {
   onOpen(): void {
     const { contentEl, titleEl, modalEl } = this
     modalEl.addClass('ijipu-config-modal')
-    titleEl.setText('排版设置（这一份谱）')
+    titleEl.setText(t('排版设置（这一份谱）'))
 
     const hint = contentEl.createDiv({ cls: 'ijipu-config-hint' })
     // adj738：优先级只剩两层（笔记 frontmatter 那一层已删除）
-    hint.createDiv({ text: '优先级：引擎默认 < 插件设置 < 谱面自带 `# jps-config`' })
+    hint.createDiv({ text: t('优先级：引擎默认 < 插件设置 < 谱面自带 `# jps-config`') })
     hint.createDiv({
       cls: 'ijipu-config-hint-sub',
-      text: '下面显示的是**这一份谱的生效值**（含源内 `# jps-config`），与「设置 → iJipu」里的**本库全局默认**不是同一层——两者值不同是正常的。',
+      text: t('下面显示的是**这一份谱的生效值**（含源内 `# jps-config`），与「设置 → iJipu」里的**本库全局默认**不是同一层——两者值不同是正常的。'),
     })
 
     // 「谱面自带设置 N 项」——原先挂在谱面工具栏上（挤占按钮位置、详情只能悬停看），
@@ -71,13 +72,20 @@ export class ConfigDialog extends Modal {
       const box = contentEl.createDiv({ cls: 'ijipu-config-src' })
       box.createDiv({
         cls: 'ijipu-config-src-head',
-        text: `谱面自带设置 ${this.opts.sourceFields.length} 项（来自源码 # jps-config 行，优先级最高）`,
+        text: t('谱面自带设置 {n} 项（来自源码 # jps-config 行，优先级最高）', {
+          n: this.opts.sourceFields.length,
+        }),
       })
       const list = box.createEl('ul', { cls: 'ijipu-config-src-list' })
       for (const key of this.opts.sourceFields) {
         const def = DEFS.find((d) => (d.key as string) === key)
         const value = this.opts.sourceValues[key]
-        list.createEl('li', { text: `${def ? def.label : key}：${value === undefined ? '—' : String(value)}` })
+        list.createEl('li', {
+          text: t('{label}：{value}', {
+            label: def ? t(def.label) : key,
+            value: value === undefined ? '—' : String(value),
+          }),
+        })
       }
     }
 
@@ -97,7 +105,7 @@ export class ConfigDialog extends Modal {
       else this.renderGroup(panel, this.activeTab)
     }
     for (const id of this.tabs) {
-      const btn = tabsEl.createEl('button', { cls: 'ijipu-settings-tab', text: id })
+      const btn = tabsEl.createEl('button', { cls: 'ijipu-settings-tab', text: t(id) })
       btn.setAttr('type', 'button')
       btn.onclick = () => {
         this.activeTab = id
@@ -113,20 +121,20 @@ export class ConfigDialog extends Modal {
       b.addEventListener('click', fn)
       return b
     }
-    mk('恢复默认', 'ijipu-btn', () => {
+    mk(t('恢复默认'), 'ijipu-btn', () => {
       // adj629s：用引擎的 `defaultConfigForReset()`（默认值 + **移除可选字段**）——
       // 直接 `{ ...defaultPageConfig }` 会把 `metaPos`/`heights`/`segmentRowGap` 等可选字段留在草稿里，
       // 保存时它们又算"与默认不同" ⇒ 点了恢复默认仍会往 `# jps-config` 写一条（用户报）。
       this.draft = { ...defaultConfigForReset() }
       this.refresh()
     })
-    mk('取消', 'ijipu-btn', () => this.close())
-    mk('保存为插件默认', 'ijipu-btn', () => {
+    mk(t('取消'), 'ijipu-btn', () => this.close())
+    mk(t('保存为插件默认'), 'ijipu-btn', () => {
       const cfg = this.draft
       this.close()
       this.opts.onApply('plugin', cfg)
     })
-    mk('保存到谱面', 'ijipu-btn mod-cta', () => {
+    mk(t('保存到谱面'), 'ijipu-btn mod-cta', () => {
       /**
        * adj965i（用户 2026-10-15 定稿口径）：**谱面里只留"对话框里的非默认值"**——
        * 等于默认的项从谱面删掉，非默认的项全部写进去（不看"用户动没动过"）。
@@ -146,27 +154,37 @@ export class ConfigDialog extends Modal {
       host.createDiv({ cls: 'ijipu-settings-note', text })
     }
     note(
-      '**保存到谱面**（口径，用户 2026-10-15 定稿）：遍历谱面原有各项 —— 对话框里该项是**默认值** ⇒ 从谱面删掉；' +
-        '随后把对话框里**非默认**的项全部写进谱面。⇒ 谱面里最终只留"非默认值"，**不看你在对话框里动没动过它**' +
-        '（这条替代了 `adj480` 的"只写本次改动"：那种写法会让"插件设置层带来的非默认项"一直进不了谱面）。',
+      t(
+        '**保存到谱面**（口径，用户 2026-10-15 定稿）：遍历谱面原有各项 —— 对话框里该项是**默认值** ⇒ 从谱面删掉；' +
+          '随后把对话框里**非默认**的项全部写进谱面。⇒ 谱面里最终只留"非默认值"，**不看你在对话框里动没动过它**' +
+          '（这条替代了 `adj480` 的"只写本次改动"：那种写法会让"插件设置层带来的非默认项"一直进不了谱面）。',
+      ),
     )
-    note('**保存为插件默认**：只把**你在本对话框里改动过的项**写进本库全局默认（不会把这份谱源内的值顺手变成全库默认）。')
+    note(
+      t(
+        '**保存为插件默认**：只把**你在本对话框里改动过的项**写进本库全局默认（不会把这份谱源内的值顺手变成全库默认）。',
+      ),
+    )
   }
 
   /** 渲染**当前页签**那一组字段（草稿是对话框级状态，切页签不丢改动） */
   private renderGroup(host: HTMLElement, group: string): void {
     const items = DEFS.filter((d) => d.group === group)
     if (items.length === 0) {
-      host.createDiv({ cls: 'ijipu-settings-empty', text: '（这一组还没有设置项）' })
+      host.createDiv({ cls: 'ijipu-settings-empty', text: t('（这一组还没有设置项）') })
       return
     }
     for (const def of items) {
       // adj629q：嵌套字段（`segmentRowGap.bz` 等）按子项取值/写值，同一字段的其它子项保留
       const row = new Setting(host)
-        .setName(def.label)
+        .setName(t(def.label))
         // adj738：原来这里显示 `ijipu_` 前缀的 frontmatter 键；该层删除后，字段名本身就是
         // 写进谱面 `# jps-config:{…}` 的键名 —— 照样把键名告诉用户（便于手写源码时对照）。
-        .setDesc(def.sub ? `设置项：${def.key}（子项 ${def.sub}）` : `设置项：${def.key}`)
+        .setDesc(
+          def.sub
+            ? t('设置项：{key}（子项 {sub}）', { key: def.key, sub: def.sub })
+            : t('设置项：{key}', { key: def.key }),
+        )
       addConfigControl(row, def, readDef(this.draft, def), (_k, v) => {
         writeDef(this.draft, def, v)
       })

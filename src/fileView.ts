@@ -17,6 +17,7 @@ import { keepsSourceOnPreview, planJpsInitialView } from './embed/openPlan'
 import { jpsViewTitle } from './embed/viewTitle'
 import { DEFAULT_EMBED_OPEN_MODE } from './types'
 import type IJipuPlugin from './main'
+import { t } from './i18n'
 
 /**
  * adj404：手机端源码框「键盘感知」——把源码框钉在**真正看得见的区域**里。
@@ -279,7 +280,7 @@ export class IJipuFileView extends TextFileView {
   formatSource(): void {
     const next = formatJps(this.data)
     if (next === this.data) {
-      new Notice('源码已是应用规范格式（无需改动）', 3000)
+      new Notice(t('源码已是应用规范格式（无需改动）'), 3000)
       return
     }
     this.data = next
@@ -289,7 +290,7 @@ export class IJipuFileView extends TextFileView {
     } else {
       this.render()
     }
-    new Notice('已按应用规范格式化源码（音符/小节线空格、替谱段、描述头属性）', 4000)
+    new Notice(t('已按应用规范格式化源码（音符/小节线空格、替谱段、描述头属性）'), 4000)
   }
 
   /** 是否被嵌入在笔记里（`![[xxx.jps]]`）——嵌入形态用紧凑布局、不显示源码编辑器 */
@@ -402,8 +403,8 @@ export class IJipuFileView extends TextFileView {
             // adj934：这两档的画面上**已经**是完整预览了 ⇒ 不再多余重画（`render()` 仍会走预览那条路）
             if (!alreadyOnPreview) this.render()
             new Notice(
-              '嵌入版 iJipu 暂时不可用 ⇒ 已在 Obsidian 里显示谱面预览；' +
-                '原因见「设置 → iJipu → 诊断」页签的「嵌入版本地服务」（点一下即复制）。',
+              t('嵌入版 iJipu 暂时不可用 ⇒ 已在 Obsidian 里显示谱面预览；') +
+                t('原因见「设置 → iJipu → 诊断」页签的「嵌入版本地服务」（点一下即复制）。'),
               8000,
             )
             return
@@ -539,10 +540,10 @@ export class IJipuFileView extends TextFileView {
       const bar = contentEl.createDiv({ cls: 'ijipu-file-bar' })
       bar.createSpan({ cls: 'ijipu-page-label', text: this.file.name })
       const hint = contentEl.createDiv({ cls: 'ijipu-web-hint' })
-      hint.createDiv({ text: `正在用嵌入版 iJipu 打开「${this.file.basename}」…` })
+      hint.createDiv({ text: t('正在用嵌入版 iJipu 打开「{name}」…', { name: this.file.basename }) })
       hint.createDiv({
         cls: 'ijipu-web-hint-sub',
-        text: '打开方式见「设置 → iJipu → 嵌入版 → 打开 .jps 的方式」；打不开时这里会自动退回谱面预览。',
+        text: t('打开方式见「设置 → iJipu → 嵌入版 → 打开 .jps 的方式」；打不开时这里会自动退回谱面预览。'),
       })
       this.routeToIjipu(this.file, true)
       return
@@ -571,10 +572,10 @@ export class IJipuFileView extends TextFileView {
       const bar = contentEl.createDiv({ cls: 'ijipu-file-bar' })
       bar.createSpan({ cls: 'ijipu-page-label', text: this.file.name })
       const hint = contentEl.createDiv({ cls: 'ijipu-web-hint' })
-      hint.createDiv({ text: `正在用系统默认应用打开「${this.file.name}」…` })
+      hint.createDiv({ text: t('正在用系统默认应用打开「{name}」…', { name: this.file.name }) })
       hint.createDiv({
         cls: 'ijipu-web-hint-sub',
-        text: '「默认应用」会把文件交给系统里关联的程序（离开 Obsidian）；交不出去时这里会自动退回谱面预览。',
+        text: t('「默认应用」会把文件交给系统里关联的程序（离开 Obsidian）；交不出去时这里会自动退回谱面预览。'),
       })
       this.routeToIjipu(this.file)
       return
@@ -598,11 +599,11 @@ export class IJipuFileView extends TextFileView {
        *    （版本差异），下一帧发现视图没切走 ⇒ 自动回退到 textarea。
        */
       if (this.editing) {
-        const toggle = bar.createEl('button', { cls: 'ijipu-btn', text: '📖 看谱' })
-        toggle.setAttr('title', '切回谱面视图')
+        const toggle = bar.createEl('button', { cls: 'ijipu-btn', text: t('📖 看谱') })
+        toggle.setAttr('title', t('切回谱面视图'))
         toggle.addEventListener('click', () => this.toggleSource())
-        const fmtInEdit = bar.createEl('button', { cls: 'ijipu-btn', text: '⌥ 格式化' })
-        fmtInEdit.setAttr('title', '按应用规范格式化源码（音符/小节线空格、歌词里的 {tp … } 段、描述头属性）')
+        const fmtInEdit = bar.createEl('button', { cls: 'ijipu-btn', text: t('⌥ 格式化') })
+        fmtInEdit.setAttr('title', t('按应用规范格式化源码（音符/小节线空格、歌词里的 {tp … } 段、描述头属性）'))
         fmtInEdit.addEventListener('click', () => this.formatSource())
       }
       bar.createSpan({ cls: 'ijipu-page-label', text: this.file?.name ?? 'jps' })
@@ -679,8 +680,8 @@ export class IJipuFileView extends TextFileView {
              */
             if (!this.plugin.embedEnabled) {
               new Notice(
-                '「使用嵌入版 iJipu（完整应用）」当前是关闭的 ⇒ 已改用 Obsidian 编辑器编辑源码。' +
-                  '想用完整编辑器：设置 → iJipu → 嵌入版 → 打开该开关。',
+                t('「使用嵌入版 iJipu（完整应用）」当前是关闭的 ⇒ 已改用 Obsidian 编辑器编辑源码。') +
+                  t('想用完整编辑器：设置 → iJipu → 嵌入版 → 打开该开关。'),
                 6000,
               )
               this.toggleSource()

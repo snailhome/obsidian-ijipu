@@ -19,6 +19,7 @@ import {
   type PageConfig,
   type ScoreLayout,
 } from '@ijipu/engine'
+import { t } from './i18n'
 
 /** 可拖拽字段（核心 5 项 + 扩展 6 项） */
 export type GuideKey = keyof typeof GUIDE_LIMITS | keyof typeof GUIDE_LIMITS_EX
@@ -62,25 +63,25 @@ export function computeGuideLines(layout: ScoreLayout, cfg: PageConfig, pageInde
   const descBottom = metaAreaH(cfg) - cfg.body_margin_top // 描述头内容区下沿
 
   // —— 四边距（跨整页）——
-  out.push({ key: 'margin_top', dir: 'v', pos: cfg.margin_top, from: 0, to: page.width, kind: 'margin', title: '上边距（拖动调整）' })
+  out.push({ key: 'margin_top', dir: 'v', pos: cfg.margin_top, from: 0, to: page.width, kind: 'margin', title: t('上边距（拖动调整）') })
   out.push({
     key: 'margin_bottom', dir: 'v', invert: true, pos: page.height - cfg.margin_bottom,
-    from: 0, to: page.width, kind: 'margin', title: '下边距（拖动调整）',
+    from: 0, to: page.width, kind: 'margin', title: t('下边距（拖动调整）'),
   })
-  out.push({ key: 'margin_left', dir: 'h', pos: cfg.margin_left, from: 0, to: page.height, kind: 'margin', title: '左边距（拖动调整）' })
+  out.push({ key: 'margin_left', dir: 'h', pos: cfg.margin_left, from: 0, to: page.height, kind: 'margin', title: t('左边距（拖动调整）') })
   out.push({
     key: 'margin_right', dir: 'h', invert: true, pos: page.width - cfg.margin_right,
-    from: 0, to: page.height, kind: 'margin', title: '右边距（拖动调整）',
+    from: 0, to: page.height, kind: 'margin', title: t('右边距（拖动调整）'),
   })
 
   // —— 描述头：下沿线（可拖，改 descAreaH）+ 水平中线（纯标注）——
   out.push({
     key: 'descAreaH', dir: 'v', pos: descBottom, from: contentL, to: contentR,
-    kind: 'desc', title: '描述头高度（拖动调整）',
+    kind: 'desc', title: t('描述头高度（拖动调整）'),
   })
   out.push({
     key: 'descAreaH', dir: 'h', pos: (contentL + contentR) / 2, from: cfg.margin_top, to: descBottom,
-    kind: 'desc', readonly: true, title: '描述头区域中线（标注）',
+    kind: 'desc', readonly: true, title: t('描述头区域中线（标注）'),
   })
 
   // —— 行结构线（曲部行 / 段层行 / 词部各行）——
@@ -112,20 +113,23 @@ export function computeGuideLines(layout: ScoreLayout, cfg: PageConfig, pageInde
     const invert = isSeg && isUpper
     const title = isSeg
       ? rg.segType === 'tp'
-        ? '替谱段（第 k 段歌词 = 第 k 遍）与所属歌词行的间距（拖动调整）'
-        : `${rg.segType === 'bz' ? '临时伴奏' : '临时多声部'}${isUpper ? '上层' : '下层'}间距（拖动调整）`
+        ? t('替谱段（第 k 段歌词 = 第 k 遍）与所属歌词行的间距（拖动调整）')
+        : t('{seg}{layer}间距（拖动调整）', {
+          seg: rg.segType === 'bz' ? t('临时伴奏') : t('临时多声部'),
+          layer: isUpper ? t('上层') : t('下层'),
+        })
       : ri === 0
-        ? '曲部上间距（与描述头间距，拖动调整）'
+        ? t('曲部上间距（与描述头间距，拖动调整）')
         : rg.voiceIdx > 0
-          ? '声部行间距（拖动调整）'
+          ? t('声部行间距（拖动调整）')
           : prevHasLyric
-            ? '曲部与上一行词部间距（拖动调整）'
-            : '曲部与曲部间距（拖动调整）'
+            ? t('曲部与上一行词部间距（拖动调整）')
+            : t('曲部与曲部间距（拖动调整）')
     out.push({ key, dir: 'v', invert, pos: rg.yCenter, from: contentL, to: contentR, kind: isSeg ? 'segment' : 'row', title })
     rg.lyricRows.forEach((lr, k) => {
       out.push({
         key: k === 0 ? 'height_quci' : 'height_cici', dir: 'v', pos: lr.center, from: contentL, to: contentR,
-        kind: 'lyric', title: k === 0 ? '曲部与词部间距（拖动调整）' : '词部与词部间距（拖动调整）',
+        kind: 'lyric', title: k === 0 ? t('曲部与词部间距（拖动调整）') : t('词部与词部间距（拖动调整）'),
       })
     })
   })

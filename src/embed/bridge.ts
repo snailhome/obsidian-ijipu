@@ -23,6 +23,7 @@
 import { normalizePath, type App } from 'obsidian'
 // adj965（方案 OVL，EP-09）：取图策略（白名单 / 大小上限 / mime / base64）与应用**同一份**（引擎）
 import { MAX_ASSET_BYTES, isAllowedAssetPath, mimeOf, toBase64 } from '@ijipu/engine'
+import { t } from '../i18n'
 
 /** 握手令牌（与应用 URL 里的 token 同源） */
 export const BRIDGE_CHANNEL = 'ijipu'
@@ -310,7 +311,7 @@ export class IJipuBridge {
      * 应用在嵌入环境里点「导入音色文件」走这里 —— 32 MB 不跨窗口搬，插件自己挑、自己写盘。
      */
     if (op === 'importSoundbank') {
-      if (!this.host.importSoundbank) return { ok: false, error: '宿主未提供音源导入' }
+      if (!this.host.importSoundbank) return { ok: false, error: t('宿主未提供音源导入') }
       return { ok: true, result: await this.host.importSoundbank(String(args.id ?? '')) }
     }
 
@@ -321,9 +322,9 @@ export class IJipuBridge {
 
     switch (op) {
       case 'list': {
-        if (rel === null) return { ok: false, error: '非法路径' }
+        if (rel === null) return { ok: false, error: t('非法路径') }
         const target = abs(rel)
-        if (target === null) return { ok: false, error: '非法路径' }
+        if (target === null) return { ok: false, error: t('非法路径') }
         const listed = await adapter.list(target === '' ? '/' : target)
         const dirs: { name: string; mtime: number }[] = []
         const files: { name: string; mtime: number }[] = []
@@ -345,19 +346,19 @@ export class IJipuBridge {
       }
       case 'read': {
         const target = abs(rel)
-        if (target === null || target === '') return { ok: false, error: '非法路径' }
+        if (target === null || target === '') return { ok: false, error: t('非法路径') }
         return { ok: true, result: { text: await adapter.read(target) } }
       }
       case 'write': {
         const target = abs(rel)
         const text = args.text
-        if (target === null || target === '') return { ok: false, error: '非法路径' }
-        if (typeof text !== 'string') return { ok: false, error: 'text 必须是字符串' }
+        if (target === null || target === '') return { ok: false, error: t('非法路径') }
+        if (typeof text !== 'string') return { ok: false, error: t('text 必须是字符串') }
         await this.ensureParent(target)
         await adapter.write(target, text)
         // 回读校验：与网页版的写入口径一致（宁可报错也不谎报已保存）
         const back = await adapter.read(target)
-        if (back !== text) return { ok: false, error: '写入后回读校验不一致' }
+        if (back !== text) return { ok: false, error: t('写入后回读校验不一致') }
         return { ok: true, result: {} }
       }
       case 'readAsset': {
@@ -380,20 +381,23 @@ export class IJipuBridge {
         if (linkRaw !== '') {
           const dest = this.host.app.metadataCache.getFirstLinkpathDest(linkRaw, String(args.source ?? ''))
           target = dest === null ? null : dest.path
-          if (target === null) return { ok: false, error: `未找到图片：[[${linkRaw}]]` }
+          if (target === null) return { ok: false, error: t('未找到图片：[[{link}]]', { link: linkRaw }) }
         } else {
           const relp = normalizeVaultPath(args.path)
-          if (relp === null || relp === '') return { ok: false, error: '非法路径' }
+          if (relp === null || relp === '') return { ok: false, error: t('非法路径') }
           target = abs(relp)
-          if (target === null || target === '') return { ok: false, error: '非法路径' }
+          if (target === null || target === '') return { ok: false, error: t('非法路径') }
         }
         if (!isAllowedAssetPath(target)) {
-          return { ok: false, error: `只允许图片（png / jpg / jpeg / webp / gif / bmp）：${target}` }
+          return { ok: false, error: t('只允许图片（png / jpg / jpeg / webp / gif / bmp）：{path}', { path: target }) }
         }
         if (!(await adapter.exists(target))) return { ok: true, result: null }
         const buf = await adapter.readBinary(target)
         if (buf.byteLength > MAX_ASSET_BYTES) {
-          return { ok: false, error: `图片超过 ${Math.round(MAX_ASSET_BYTES / 1024 / 1024)}MB 上限：${target}` }
+          return {
+            ok: false,
+            error: t('图片超过 {mb}MB 上限：{path}', { mb: Math.round(MAX_ASSET_BYTES / 1024 / 1024), path: target }),
+          }
         }
         const st = await adapter.stat(target).catch(() => null)
         return {
@@ -408,15 +412,15 @@ export class IJipuBridge {
       }
       case 'mkdir': {
         const target = abs(rel)
-        if (target === null || target === '') return { ok: false, error: '非法路径' }
+        if (target === null || target === '') return { ok: false, error: t('非法路径') }
         await adapter.mkdir(target)
         return { ok: true, result: {} }
       }
       case 'create': {
         const target = abs(rel)
-        if (target === null || target === '') return { ok: false, error: '非法路径' }
+        if (target === null || target === '') return { ok: false, error: t('非法路径') }
         await this.ensureParent(target)
-        if (await adapter.exists(target)) return { ok: false, error: '文件已存在' }
+        if (await adapter.exists(target)) return { ok: false, error: t('文件已存在') }
         await adapter.write(target, '')
         return { ok: true, result: {} }
       }
@@ -424,14 +428,14 @@ export class IJipuBridge {
       case 'move': {
         const from = abs(normalizeVaultPath(args.from))
         const to = abs(normalizeVaultPath(args.to))
-        if (from === null || to === null || from === '' || to === '') return { ok: false, error: '非法路径' }
+        if (from === null || to === null || from === '' || to === '') return { ok: false, error: t('非法路径') }
         await this.ensureParent(to)
         await adapter.rename(from, to)
         return { ok: true, result: {} }
       }
       case 'remove': {
         const target = abs(rel)
-        if (target === null || target === '') return { ok: false, error: '非法路径' }
+        if (target === null || target === '') return { ok: false, error: t('非法路径') }
         // adj724b（社区审核）：改用 FileManager.trashFile —— 它尊重用户在
         // 「文件与链接」里的删除偏好（系统回收站 / 库内 .trash / 直接删），
         // 而 Vault.trash() 已不推荐（规则提示直接用 trashFile）。
@@ -442,18 +446,18 @@ export class IJipuBridge {
       }
       case 'rmdirIfEmpty': {
         const target = abs(rel)
-        if (target === null || target === '') return { ok: false, error: '非法路径' }
+        if (target === null || target === '') return { ok: false, error: t('非法路径') }
         const listed = await adapter.list(target)
         if (listed.files.length > 0 || listed.folders.length > 0) {
-          return { ok: false, error: '目录非空' }
+          return { ok: false, error: t('目录非空') }
         }
         await adapter.rmdir(target, false)
         return { ok: true, result: {} }
       }
       case 'search': {
-        if (rel === null) return { ok: false, error: '非法路径' }
+        if (rel === null) return { ok: false, error: t('非法路径') }
         const scope = abs(rel)
-        if (scope === null) return { ok: false, error: '非法路径' }
+        if (scope === null) return { ok: false, error: t('非法路径') }
         const query = String(args.query ?? '')
         const hits: { path: string; name: string }[] = []
         const walk = async (dir: string): Promise<void> => {

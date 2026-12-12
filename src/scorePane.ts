@@ -64,6 +64,7 @@ import {
 // adj863（T-3 定稿）：**范围**（整页 / 墨迹 ± 每边 N px）的唯一实现在引擎 —— 谱面视图的墨迹裁剪与
 // 导出/复制的画布口径都消费它（本文件不再自带 `PAD = 2` 或退化闸的第二份副本）
 import { rangeBox, minInkFor, RANGE_PAD_DEFAULT } from '@ijipu/engine'
+import { t as tt } from './i18n'
 
 /** adj764：起播延迟（与应用一致：前 200ms 不计入时间轴，避免"第一拍还没响、色块先动"） */
 const PLAY_START_DELAY_MS = 200
@@ -101,6 +102,12 @@ const MODE_HINT: Record<ViewMode, string> = {
   full: '只按宽度铺满容器（高度超出就滚动）',
   score: '只显示墨迹包围盒（每边留 2px，默认）',
 }
+/**
+ * 上面两张表是**模块级常量**：import 时语言目录还没初始化 ⇒ 顶层不能调 `t()`。
+ * 所以表里留中文原文（同时就是翻译键），**取用处**统一过一遍这两个函数。
+ */
+function modeLabelOf(mode: ViewMode): string { return tt(MODE_LABEL[mode]) }
+function modeHintOf(mode: ViewMode): string { return tt(MODE_HINT[mode]) }
 /** adj871：整页拟合的**可见高度下限**（面板再矮也要留出能看的空间）与容器顶边以下的留白（px） */
 const PAGE_FIT_MIN_H = 200
 const PAGE_FIT_GAP = 24
@@ -846,16 +853,25 @@ export function mountScorePane(host: ScorePaneHost): ScorePaneHandle {
         overlayRepaint()
       })
       .catch((err) => {
-        new Notice(`水印/背景保存失败：${err instanceof Error ? err.message : String(err)}`, 6000)
+        new Notice(tt('水印/背景保存失败：{msg}', { msg: err instanceof Error ? err.message : String(err) }), 6000)
         overlayRepaint()
       })
   }
 
   /** 落盘提示里那半句"调成了什么"（面向用户，就一句话） */
   function overlayResultText(layer: OverlayLayer, cfg: PageConfig): string {
-    const who = layer === 'wm' ? '水印' : '背景'
-    const scale = layer === 'wm' && cfg.wmType !== 'image' ? `字号 ${cfg.wmSize}pt` : `宽度 ${layer === 'wm' ? cfg.wmScale : cfg.bgScale}%`
-    return `${who}已保存：${scale}，旋转 ${layer === 'wm' ? cfg.wmRotate : cfg.bgRotate}°，位置 ${layer === 'wm' ? cfg.wmOffsetX : cfg.bgOffsetX},${layer === 'wm' ? cfg.wmOffsetY : cfg.bgOffsetY}`
+    const who = layer === 'wm' ? tt('水印') : tt('背景')
+    const scale =
+      layer === 'wm' && cfg.wmType !== 'image'
+        ? tt('字号 {size}pt', { size: cfg.wmSize })
+        : tt('宽度 {pct}%', { pct: layer === 'wm' ? cfg.wmScale : cfg.bgScale })
+    return tt('{who}已保存：{scale}，旋转 {angle}°，位置 {x},{y}', {
+      who,
+      scale,
+      angle: layer === 'wm' ? cfg.wmRotate : cfg.bgRotate,
+      x: layer === 'wm' ? cfg.wmOffsetX : cfg.bgOffsetX,
+      y: layer === 'wm' ? cfg.wmOffsetY : cfg.bgOffsetY,
+    })
   }
 
   /** `Alt+滚轮`：缩放 / 旋转该层（`Shift` 在滚轮里切换这两种模式） */
@@ -993,9 +1009,12 @@ export function mountScorePane(host: ScorePaneHost): ScorePaneHandle {
 
     if (error || !layoutMaybe) {
       // adj394：错误也给出「正确写法」（引擎 hint）——不只告诉用户哪里错了
-      const errBox = container.createDiv({ cls: 'ijipu-error', text: `⚠ 简谱解析失败：\n${error ?? '无排版结果'}` })
+      const errBox = container.createDiv({
+        cls: 'ijipu-error',
+        text: tt('⚠ 简谱解析失败：\n{msg}', { msg: error ?? tt('无排版结果') }),
+      })
       for (const e of errorIssues ?? []) {
-        if (e.hint) errBox.createDiv({ cls: 'ijipu-hint', text: `正确写法：${e.hint}` })
+        if (e.hint) errBox.createDiv({ cls: 'ijipu-hint', text: tt('正确写法：{hint}', { hint: e.hint }) })
       }
       return
     }
@@ -1003,13 +1022,16 @@ export function mountScorePane(host: ScorePaneHost): ScorePaneHandle {
     // 此前插件把任何 errors 都当致命（`errors.length > 0`），一条告警就整页不渲染
     if (warnings && warnings.length > 0) {
       const warnBox = container.createDiv({ cls: 'ijipu-warn' })
-      const head = warnBox.createDiv({ cls: 'ijipu-warn-head', text: `⚠ ${warnings.length} 条语法告警（不影响显示）` })
+      const head = warnBox.createDiv({
+        cls: 'ijipu-warn-head',
+        text: tt('⚠ {n} 条语法告警（不影响显示）', { n: warnings.length }),
+      })
       const list = warnBox.createEl('ul', { cls: 'ijipu-warn-list' })
       for (const w of warnings) {
         const li = list.createEl('li', { cls: 'ijipu-warn-item' })
         li.createSpan({ cls: 'ijipu-warn-text', text: w.text })
         // adj394：告警下方给出正确语法规则（引擎 hint，含最小示例）
-        if (w.hint) li.createSpan({ cls: 'ijipu-hint', text: `正确写法：${w.hint}` })
+        if (w.hint) li.createSpan({ cls: 'ijipu-hint', text: tt('正确写法：{hint}', { hint: w.hint }) })
       }
       let open = false
       list.toggleClass('is-open', open)
@@ -1017,7 +1039,7 @@ export function mountScorePane(host: ScorePaneHost): ScorePaneHandle {
         open = !open
         list.toggleClass('is-open', open)
       }
-      head.setAttr('title', '点击展开/收起告警明细（含正确写法）')
+      head.setAttr('title', tt('点击展开/收起告警明细（含正确写法）'))
     }
     // 收窄为常量：闭包（虚线层/拖拽）里也要用，TS 不会跨函数保留 null 判定
     const layout = layoutMaybe
@@ -1771,7 +1793,8 @@ toolbar.dataset.ijipuPane = String(paneId)
         else el.remove()
       }
     })
-    if (!host.embedded) toolbar.createSpan({ cls: 'ijipu-page-label', text: `${svgs.length} 页` })
+    if (!host.embedded)
+      toolbar.createSpan({ cls: 'ijipu-page-label', text: tt('{n} 页', { n: svgs.length }) })
     // adj738：工具条这里原来还有一枚「frontmatter 覆盖 N 项」徽标 —— 笔记 frontmatter 层已删除，
     // 值只可能来自「插件设置」或「源内 # jps-config」两种来源（后者在「⚙ 设置」对话框里列出自带项）。
 
@@ -1788,13 +1811,13 @@ toolbar.dataset.ijipuPane = String(paneId)
     // adj862：工具条槽位标记（顺序契约见 `scoreMenu.ts` 的 SCORE_TOOLBAR_SLOTS；冒烟按它核对顺序）
     playBtn.dataset.slot = 'play'
     const playIconEl = playBtn.createSpan({ cls: 'ijipu-btn-icon' })
-    const playLabel = playBtn.createSpan({ cls: 'ijipu-btn-label', text: '试听' })
+    const playLabel = playBtn.createSpan({ cls: 'ijipu-btn-label', text: tt('试听') })
     /** 切换试听按钮的「图标 + 文字 + 悬停说明」（三者必须同步换，否则窄容器下会显示错） */
     const setPlayState = (isPlaying: boolean): void => {
       playIconEl.empty()
       playIconEl.appendChild(isPlaying ? stopIcon(15) : playIcon(15))
-      playLabel.setText(isPlaying ? '停止' : '试听')
-      playBtn.setAttr('title', isPlaying ? '停止试听' : '试听这一份谱（可边听边看高亮色块）')
+      playLabel.setText(isPlaying ? tt('停止') : tt('试听'))
+      playBtn.setAttr('title', isPlaying ? tt('停止试听') : tt('试听这一份谱（可边听边看高亮色块）'))
     }
     setPlayState(false)
     const svgEls: SVGSVGElement[] = []
@@ -2057,8 +2080,8 @@ toolbar.dataset.ijipuPane = String(paneId)
            * `timeout = 0` 表示**不自动消失**——几秒读完再点按钮，本来就做不到。
            */
           const msg = e instanceof Error ? e.message : String(e)
-          const notice = new Notice(`试听失败：${msg}`, 0)
-          const btn = notice.messageEl.createEl('button', { cls: 'ijipu-notice-action', text: '打开音色库设置' })
+          const notice = new Notice(tt('试听失败：{msg}', { msg }), 0)
+          const btn = notice.messageEl.createEl('button', { cls: 'ijipu-notice-action', text: tt('打开音色库设置') })
           btn.setAttr('type', 'button')
           btn.addEventListener('click', () => {
             notice.hide()
@@ -2073,11 +2096,11 @@ toolbar.dataset.ijipuPane = String(paneId)
     guidesBtn.setAttr(
       'title',
       plugin.showGuides
-        ? '排版：隐藏辅助虚线（虚线可直接拖动调整边距/行距）'
-        : '排版：显示辅助虚线（拖动虚线调整边距/行距，松手即写入谱面设置；自动切到整页视图）',
+        ? tt('排版：隐藏辅助虚线（虚线可直接拖动调整边距/行距）')
+        : tt('排版：显示辅助虚线（拖动虚线调整边距/行距，松手即写入谱面设置；自动切到整页视图）'),
     )
     guidesBtn.appendChild(layoutIcon(15))
-    guidesBtn.createSpan({ cls: 'ijipu-btn-label', text: '排版' })
+    guidesBtn.createSpan({ cls: 'ijipu-btn-label', text: tt('排版') })
     guidesBtn.classList.toggle('is-active', plugin.showGuides)
     guidesBtn.addEventListener('click', () => {
       const on = plugin.toggleGuides()
@@ -2113,32 +2136,35 @@ toolbar.dataset.ijipuPane = String(paneId)
          * adj773：位置从"设置之前"挪到"视图之后、编辑之前"（顺序见上）。
          */
         fmtBtn = menuOnly.createEl('button', { cls: 'ijipu-play ijipu-format-btn' })
-        fmtBtn.setAttr('title', '按应用规范格式化源码（音符/小节线空格、歌词里的 {tp … } 段、描述头属性）')
+        fmtBtn.setAttr('title', tt('按应用规范格式化源码（音符/小节线空格、歌词里的 {tp … } 段、描述头属性）'))
         // adj749c：用**格式化自己的图标**（此前借的是"排版"图标 ⇒ 用户报"图标与排版重复"）
         fmtBtn.appendChild(formatIcon(15))
-        fmtBtn.createSpan({ cls: 'ijipu-btn-label', text: '格式化' })
+        fmtBtn.createSpan({ cls: 'ijipu-btn-label', text: tt('格式化') })
         fmtBtn.addEventListener('click', () => {
           const before = host.getSource()
           const next = formatJps(before)
           if (next === before) {
-            new Notice('源码已是应用规范格式（无需改动）', 3000)
+            new Notice(tt('源码已是应用规范格式（无需改动）'), 3000)
             return
           }
           /** adj965l：同「保存到谱面」那一族 —— 取出来再判一次，没有入口就如实说，别"没写也报成功"（顺带补失败提示） */
           const write = host.writeSource
           if (!write) {
-            new Notice('iJipu：这个位置没有写回入口，无法格式化源码', 5000)
+            new Notice(tt('iJipu：这个位置没有写回入口，无法格式化源码'), 5000)
             return
           }
           void Promise.resolve(write(next))
-            .then(() => new Notice('已按应用规范格式化源码', 4000))
-            .catch((e) => new Notice(`格式化写入失败：${e instanceof Error ? e.message : String(e)}`, 6000))
+            .then(() => new Notice(tt('已按应用规范格式化源码'), 4000))
+            .catch(
+              (e) =>
+                new Notice(tt('格式化写入失败：{msg}', { msg: e instanceof Error ? e.message : String(e) }), 6000),
+            )
         })
       }
       cfgBtn = menuOnly.createEl('button', { cls: 'ijipu-play ijipu-config-btn' })
-      cfgBtn.setAttr('title', '页面设置：按字段精确设值（字体/字号/行距/渲染开关；可保存到谱面或存为插件默认）')
+      cfgBtn.setAttr('title', tt('页面设置：按字段精确设值（字体/字号/行距/渲染开关；可保存到谱面或存为插件默认）'))
       cfgBtn.appendChild(settingsIcon(15))
-      cfgBtn.createSpan({ cls: 'ijipu-btn-label', text: '设置' })
+      cfgBtn.createSpan({ cls: 'ijipu-btn-label', text: tt('设置') })
       cfgBtn.addEventListener('click', () => {
         new ConfigDialog(plugin.app, {
           current: resolved.config,
@@ -2162,7 +2188,7 @@ toolbar.dataset.ijipuPane = String(paneId)
               const src = next as unknown as Record<string, unknown>
               const changed = changedDefs(resolved.config, next)
               if (changed.length === 0) {
-                new Notice('对话框里没有改动——插件默认未变（要改本库默认请直接改，或先改动再保存）', 4000)
+                new Notice(tt('对话框里没有改动——插件默认未变（要改本库默认请直接改，或先改动再保存）'), 4000)
                 return
               }
               for (const def of changed) {
@@ -2172,7 +2198,7 @@ toolbar.dataset.ijipuPane = String(paneId)
               }
               void plugin
                 .saveSettings()
-                .then(() => new Notice(`已保存为插件默认：${changed.length} 项（对未自带设置的谱生效）`))
+                .then(() => new Notice(tt('已保存为插件默认：{n} 项（对未自带设置的谱生效）', { n: changed.length })))
               return
             }
             /**
@@ -2209,16 +2235,22 @@ toolbar.dataset.ijipuPane = String(paneId)
              * 且**没有写回入口时如实报错**、不谎报成功。
              */
             if (!host.writeSource) {
-              new Notice('iJipu：这个位置没有写回入口（读屏/嵌入等只读上下文），无法保存到谱面', 6000)
+              new Notice(tt('iJipu：这个位置没有写回入口（读屏/嵌入等只读上下文），无法保存到谱面'), 6000)
               return
             }
             const payload = scoreWritePayload(next, resolved.baseline)
             void Promise.resolve(host.writeSource(writeJpsConfig(host.getSource(), payload, { mode: 'full' })))
               .then(() => {
-                new Notice('已写入谱面：对话框里的**非默认项**全部写进 `# jps-config`，等于本库默认的项不写', 4000)
+                new Notice(
+                  tt('已写入谱面：对话框里的**非默认项**全部写进 `# jps-config`，等于本库默认的项不写'),
+                  4000,
+                )
                 paint()
               })
-              .catch((e) => new Notice(`写入谱面失败：${e instanceof Error ? e.message : String(e)}`, 6000))
+              .catch(
+                (e) =>
+                  new Notice(tt('写入谱面失败：{msg}', { msg: e instanceof Error ? e.message : String(e) }), 6000),
+              )
           },
         }).open()
       })
@@ -2256,18 +2288,18 @@ toolbar.dataset.ijipuPane = String(paneId)
     const modeWrap = toolbar.createEl('button', { cls: 'ijipu-mode-select-wrap' })
     modeWrap.dataset.slot = 'mode'
     modeWrap.setAttr('type', 'button')
-    modeWrap.setAttr('aria-label', '显示模式')
+    modeWrap.setAttr('aria-label', tt('显示模式'))
     modeWrap.setAttr('aria-haspopup', 'menu')
     const modeIconEl = modeWrap.createSpan({ cls: 'ijipu-mode-icon' })
     modeIconEl.appendChild(modeIcon(paneMode, 15))
-    const modeTextEl = modeWrap.createSpan({ cls: 'ijipu-mode-text', text: MODE_LABEL[paneMode] })
+    const modeTextEl = modeWrap.createSpan({ cls: 'ijipu-mode-text', text: modeLabelOf(paneMode) })
     modeWrap.createSpan({ cls: 'ijipu-mode-caret', text: '▼' })
     modeWrap.addEventListener('click', () => {
       const rect = modeWrap.getBoundingClientRect()
       const menu = new Menu()
       for (const mode of Object.keys(MODE_LABEL) as ViewMode[]) {
         menu.addItem((item) =>
-          item.setTitle(MODE_LABEL[mode]).setChecked(paneMode === mode).onClick(() => setMode(mode)),
+          item.setTitle(modeLabelOf(mode)).setChecked(paneMode === mode).onClick(() => setMode(mode)),
         )
       }
       // 按按钮下沿对齐展开（鼠标点、键盘 Enter 都适用）
@@ -2286,17 +2318,17 @@ toolbar.dataset.ijipuPane = String(paneId)
       if (editable) {
         const eb = toolbar.createEl('button', { cls: 'ijipu-play ijipu-edit-btn' })
         eb.dataset.slot = 'edit'
-        eb.setAttr('aria-label', '编辑')
+        eb.setAttr('aria-label', tt('编辑'))
         eb.setAttr(
           'title',
           host.onEditSource
-            ? '编辑这段源码（在笔记源码与预览之间切换）'
+            ? tt('编辑这段源码（在笔记源码与预览之间切换）')
             : Platform.isMobile
-              ? '编辑源码（用 Obsidian 的编辑器，源码模式）'
-              : '用嵌入的爱记谱编辑',
+              ? tt('编辑源码（用 Obsidian 的编辑器，源码模式）')
+              : tt('用嵌入的爱记谱编辑'),
         )
         eb.appendChild(editIcon(15))
-        eb.createSpan({ cls: 'ijipu-btn-label', text: '编辑' })
+        eb.createSpan({ cls: 'ijipu-btn-label', text: tt('编辑') })
         eb.addEventListener('click', () => {
           /**
            * adj905y（**用户实测**：「点嵌入块工具条上的『编辑』，能打开 `.jps` 并切换源码视图，
@@ -2357,10 +2389,10 @@ toolbar.dataset.ijipuPane = String(paneId)
     if (!hasEditEntry && host.filePath && canOpenWithDefaultApp(plugin.app)) {
       // adj862：「应用打开」不再占工具条位置 ⇒ 建在游离容器里，由「⋯ 更多」菜单按 id 触发 `.click()`
       appOpenBtn = menuOnly.createEl('button', { cls: 'ijipu-play ijipu-app-open-btn' })
-      appOpenBtn.setAttr('title', '使用默认应用打开')
-      appOpenBtn.setAttr('aria-label', '使用默认应用打开')
+      appOpenBtn.setAttr('title', tt('使用默认应用打开'))
+      appOpenBtn.setAttr('aria-label', tt('使用默认应用打开'))
       appOpenBtn.appendChild(appOpenIcon(15))
-      appOpenBtn.createSpan({ cls: 'ijipu-btn-label', text: '应用打开' })
+      appOpenBtn.createSpan({ cls: 'ijipu-btn-label', text: tt('应用打开') })
       appOpenBtn.addEventListener('click', () => {
         const path = host.filePath as string
         void (async () => {
@@ -2368,7 +2400,7 @@ toolbar.dataset.ijipuPane = String(paneId)
             await host.beforeOpenExternal?.()
           } catch (e) {
             // 落盘失败就别假装打开成功：说清楚，让用户先处理保存问题
-            new Notice(`保存后再打开失败：${e instanceof Error ? e.message : String(e)}`, 6000)
+            new Notice(tt('保存后再打开失败：{msg}', { msg: e instanceof Error ? e.message : String(e) }), 6000)
             return
           }
           await openWithDefaultApp(plugin.app, path)
@@ -2381,8 +2413,8 @@ toolbar.dataset.ijipuPane = String(paneId)
     if (host.embedded && host.embedTitle && keepEmbedLink) {
       linkBtn = menuOnly.createEl('button', { cls: 'ijipu-embed-link' })
       embedLinkTitle = host.embedTitle
-      linkBtn.setAttr('title', `打开谱面文件：${host.embedTitle}`)
-      linkBtn.setAttr('aria-label', `打开谱面文件：${host.embedTitle}`)
+      linkBtn.setAttr('title', tt('打开谱面文件：{name}', { name: host.embedTitle }))
+      linkBtn.setAttr('aria-label', tt('打开谱面文件：{name}', { name: host.embedTitle }))
       linkBtn.appendChild(linkIcon(15))
       linkBtn.createSpan({ cls: 'ijipu-embed-link-text', text: host.embedTitle })
       linkBtn.addEventListener('click', () => host.onOpenFile?.())
@@ -2491,7 +2523,7 @@ toolbar.dataset.ijipuPane = String(paneId)
         range: plugin.settings.exportRange ?? DEFAULT_EXPORT_RANGE,
         // adj912：「分辨率」组同理 —— 当前值 + 缺省值都来自**一处**（设置 / `DEFAULT_IMAGE_SCALE`）
         imageScale: plugin.settings.imageScale ?? DEFAULT_IMAGE_SCALE,
-        paneModeLabel: MODE_LABEL[paneMode],
+        paneModeLabel: modeLabelOf(paneMode),
       })
       const menu = new Menu()
       sections.forEach((sec, i) => {
@@ -2520,11 +2552,11 @@ toolbar.dataset.ijipuPane = String(paneId)
     const moreBtn = toolbar.createEl('button', { cls: 'ijipu-play ijipu-more-btn' })
     moreBtn.dataset.slot = 'more'
     moreBtn.setAttr('type', 'button')
-    moreBtn.setAttr('aria-label', '更多')
+    moreBtn.setAttr('aria-label', tt('更多'))
     moreBtn.setAttr('aria-haspopup', 'menu')
-    moreBtn.setAttr('title', '更多：设置 / 格式化 / 打开（桌面在预览区右键是同一份菜单）')
+    moreBtn.setAttr('title', tt('更多：设置 / 格式化 / 打开（桌面在预览区右键是同一份菜单）'))
     moreBtn.appendChild(moreIcon(15))
-    moreBtn.createSpan({ cls: 'ijipu-btn-label', text: '更多' })
+    moreBtn.createSpan({ cls: 'ijipu-btn-label', text: tt('更多') })
     moreBtn.addEventListener('click', () => openScoreMenu(moreBtn))
     /**
      * **桌面右键预览区** = 与「⋯ 更多」同一份菜单（T-5 三入口之一）。
@@ -2548,7 +2580,7 @@ toolbar.dataset.ijipuPane = String(paneId)
     if (plugin.showGuides) {
       container.createDiv({
         cls: 'ijipu-guide-hint',
-        text: '排版：拖动虚线调整边距/行距（松手即写入谱面设置）',
+        text: tt('排版：拖动虚线调整边距/行距（松手即写入谱面设置）'),
       })
     }
 
@@ -2589,7 +2621,10 @@ toolbar.dataset.ijipuPane = String(paneId)
      */
     svgs.forEach((svg, i) => {
       if (svgs.length > 1 && !host.embedded) {
-        container.createDiv({ cls: 'ijipu-page-label', text: `第 ${i + 1} / ${svgs.length} 页` })
+        container.createDiv({
+          cls: 'ijipu-page-label',
+          text: tt('第 {page} / {total} 页', { page: i + 1, total: svgs.length }),
+        })
       }
       const wrap = svgWrap.createDiv({ cls: 'ijipu-page-svg' })
       /**
@@ -3041,10 +3076,10 @@ toolbar.dataset.ijipuPane = String(paneId)
       for (const m of ['page', 'full', 'score'] as const) svgWrap.removeClass(`ijipu-mode-${m}`)
       svgWrap.addClass(`ijipu-mode-${next}`)
       // 按钮上的文字、图标、悬停说明跟着走（图标三种形状见 icons.ts，与菜单项一一对应）
-      modeTextEl.setText(MODE_LABEL[next])
+      modeTextEl.setText(modeLabelOf(next))
       modeIconEl.empty()
       modeIconEl.appendChild(modeIcon(next, 15))
-      modeWrap.setAttr('title', `显示模式：${MODE_LABEL[next]}（${MODE_HINT[next]}）`)
+      modeWrap.setAttr('title', tt('显示模式：{mode}（{hint}）', { mode: modeLabelOf(next), hint: modeHintOf(next) }))
       /**
        * adj871：顺序有讲究 —— ① 先定"打哪个缩放类 + 系数"；② 再逐页下发 viewBox 与自然宽
        * （整页拟合要用 viewBox 里的**页面框 W×H** ⇒ 必须在 ② 之后）；③ 整页拟合（只对 `page` 有效）。
@@ -3160,16 +3195,16 @@ toolbar.dataset.ijipuPane = String(paneId)
          */
         const writeSource = host.writeSource
         if (!writeSource) {
-          new Notice('iJipu：这个位置没有写回入口，虚线拖动结果没有保存', 5000)
+          new Notice(tt('iJipu：这个位置没有写回入口，虚线拖动结果没有保存'), 5000)
           return
         }
         void Promise.resolve(writeSource(writeJpsConfig(host.getSource(), payload)))
           .then(() => {
-            new Notice(`排版已保存：${line.key} = ${String(shown)}`, 2500)
+            new Notice(tt('排版已保存：{key} = {value}', { key: line.key, value: String(shown) }), 2500)
             paint()
           })
           .catch((err) => {
-            new Notice(`保存失败：${err instanceof Error ? err.message : String(err)}`, 6000)
+            new Notice(tt('保存失败：{msg}', { msg: err instanceof Error ? err.message : String(err) }), 6000)
             paint()
           })
       }
@@ -3219,13 +3254,13 @@ toolbar.dataset.ijipuPane = String(paneId)
         const hint = container.createDiv({ cls: 'ijipu-overlay-hint' })
         hint.createSpan({
           cls: 'ijipu-overlay-hint-title',
-          text: both ? '调整对象' : `调整${hintLayer === 'wm' ? '水印' : '背景'}`,
+          text: both ? tt('调整对象') : hintLayer === 'wm' ? tt('调整水印') : tt('调整背景'),
         })
         if (both) {
           for (const k of ['wm', 'bg'] as const) {
             const chip = hint.createEl('button', {
               cls: `ijipu-overlay-chip${hintLayer === k ? ' is-active' : ''}`,
-              text: k === 'wm' ? '水印' : '背景',
+              text: k === 'wm' ? tt('水印') : tt('背景'),
             })
             chip.setAttr('aria-pressed', String(hintLayer === k))
             chip.addEventListener('click', () => {
@@ -3238,12 +3273,12 @@ toolbar.dataset.ijipuPane = String(paneId)
         if (!overlayLayerPersisted(mergeJpsConfig(host.getSource(), null), hintLayer)) {
           hint.createSpan({
             cls: 'ijipu-overlay-unsaved',
-            text: '⚠ 尚未写入谱面：点「保存」固化，或直接用手势调整（会自动写入）',
+            text: tt('⚠ 尚未写入谱面：点「保存」固化，或直接用手势调整（会自动写入）'),
           })
         }
         hint.createSpan({
           cls: 'ijipu-overlay-keys',
-          text: 'Alt+滚轮 缩放 · Alt+Shift+滚轮 旋转 · Alt+拖动 平移',
+          text: tt('Alt+滚轮 缩放 · Alt+Shift+滚轮 旋转 · Alt+拖动 平移'),
         })
       }
     }

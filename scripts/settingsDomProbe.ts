@@ -43,6 +43,9 @@ function makeHost(showDiagnostics: boolean): {
       plugin.savedCount += 1
     },
     registerSettingsRefresh: () => undefined,
+    /** adj1333：设置页新增「语言」项，要读/写插件语言（= 与嵌入版共用的 `ijipu.locale`） */
+    getUiLocale: () => 'zh-CN',
+    setUiLocale: () => undefined,
     syncEmbedRibbon: () => undefined,
     disposeEmbed: async () => undefined,
     soundfontPath: (id: string) => '.obsidian/plugins/ijipu/soundfonts/' + id + '.sf2',

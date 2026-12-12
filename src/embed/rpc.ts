@@ -17,6 +17,7 @@
  */
 import { Platform, type App } from 'obsidian'
 import { WEBAPP_META } from '../gen/webappAssets'
+import { t } from '../i18n'
 
 /**
  * adj812（方案 B / **B4 协议冻结**）：协议版本号。
@@ -82,9 +83,13 @@ export function createEmbedRpc(deps: Deps): EmbedRpc {
     const method = String(data.method ?? '')
     const fail = (code: number, message: string): void => reply(win, { id, ok: false, error: { code, message } })
     // ② 总开关（默认关）
-    if (!deps.isEnabled()) return fail(RPC_ERROR.disabled, '嵌入版通道未启用（设置 → iJipu → 嵌入版 → 「嵌入版通道」）')
+    if (!deps.isEnabled()) {
+      return fail(RPC_ERROR.disabled, t('嵌入版通道未启用（设置 → iJipu → 嵌入版 → 「嵌入版通道」）'))
+    }
     // ③ 白名单
-    if (!(RPC_METHODS as readonly string[]).includes(method)) return fail(RPC_ERROR.notFound, `未知方法：${method}`)
+    if (!(RPC_METHODS as readonly string[]).includes(method)) {
+      return fail(RPC_ERROR.notFound, t('未知方法：{method}', { method }))
+    }
     try {
       if (method === 'engine.version') {
         reply(win, { id, ok: true, result: { plugin: deps.pluginVersion, embedded: WEBAPP_META.appVersion, engine: WEBAPP_META.appVersion } })
@@ -125,7 +130,7 @@ export function createEmbedRpc(deps: Deps): EmbedRpc {
         return fail(RPC_ERROR.invalidParams, 'params.pageConfig 必须是对象')
       }
       const r = deps.renderSvg(params.source, cfg)
-      if (!r.ok) return fail(RPC_ERROR.internal, r.error ?? '渲染失败')
+      if (!r.ok) return fail(RPC_ERROR.internal, r.error ?? t('渲染失败'))
       reply(win, { id, ok: true, result: { svgs: r.svgs } })
     } catch (e) {
       fail(RPC_ERROR.internal, String(e))
@@ -189,23 +194,23 @@ export function createAppRequester(deps: Pick<Deps, 'isEnabled' | 'getIframeWind
   const request = <T = unknown>(method: string, params: Record<string, unknown> = {}, timeoutMs = 10_000): Promise<T> =>
     new Promise<T>((resolve, reject) => {
       if (!deps.isEnabled()) {
-        reject(new Error('嵌入版通道未启用（设置 → iJipu → 嵌入版 → 「嵌入版通道」）'))
+        reject(new Error(t('嵌入版通道未启用（设置 → iJipu → 嵌入版 → 「嵌入版通道」）')))
         return
       }
       const win = deps.getIframeWindow()
       if (win === null) {
-        reject(new Error('嵌入版未打开（先在笔记里打开一次嵌入版）'))
+        reject(new Error(t('嵌入版未打开（先在笔记里打开一次嵌入版）')))
         return
       }
       if (!(APP_METHODS as readonly string[]).includes(method)) {
-        reject(new Error(`未知方法：${method}`))
+        reject(new Error(t('未知方法：{method}', { method })))
         return
       }
       seq += 1
       const id = seq
       const timer = window.setTimeout(() => {
         pending.delete(id)
-        reject(new Error(`嵌入版未在 ${timeoutMs}ms 内应答：${method}`))
+        reject(new Error(t('嵌入版未在 {timeout}ms 内应答：{method}', { timeout: timeoutMs, method })))
       }, timeoutMs)
       pending.set(id, { resolve: resolve as (v: unknown) => void, reject, timer })
       win.postMessage({ __ijipuAppRequest: 1, id, method, params }, '*')

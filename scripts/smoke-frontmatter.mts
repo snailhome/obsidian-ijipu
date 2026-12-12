@@ -786,10 +786,11 @@ console.log('[3g] adj631 设置面板：多页签 / 收藏音色分类列表 / �
    * ③ 四种方式在 `openIjipuFile`/`openEmbedLeaf` 里都真的有对应实现（不是只加了个下拉）。
    */
   check('adj724b 「打开 .jps 的方式」下拉有四种方式，默认「右侧栏」，且四种都真的有实现',
-    /addOption\('right', '右侧栏（默认）'\)/.test(settingsSrc) &&
-      /addOption\('tab', '新的页签'\)/.test(settingsSrc) &&
-      /addOption\('current', '当前页签'\)/.test(settingsSrc) &&
-      /addOption\('defaultApp', '默认应用（仅桌面端）'\)/.test(settingsSrc) &&
+    // adj1333：文案包 t() 后的新形态（`t` 在这个作用域被 `.addToggle((t) =>` 遮蔽 ⇒ 模块里用别名 `tt`）
+    /addOption\('right', tt\('右侧栏（默认）'\)\)/.test(settingsSrc) &&
+      /addOption\('tab', tt\('新的页签'\)\)/.test(settingsSrc) &&
+      /addOption\('current', tt\('当前页签'\)\)/.test(settingsSrc) &&
+      /addOption\('defaultApp', tt\('默认应用（仅桌面端）'\)\)/.test(settingsSrc) &&
       settingsSrc.includes('?? DEFAULT_EMBED_OPEN_MODE') &&
       /DEFAULT_EMBED_OPEN_MODE: EmbedOpenMode = 'right'/.test(String(readFileSync('src/types.ts', 'utf8'))) &&
       // adj931：返回值从 `Promise<void>` 变成 `Promise<boolean>`（"这一趟办成了没有"，
@@ -1721,8 +1722,8 @@ console.log('[adj452] playhead blocks follow playVoice / instrument / engine bou
   check(
     '应用打开：按钮在**显示模式（视图）组之后**，文案「应用打开」、悬浮提示「使用默认应用打开」',
     scorePaneSrc.indexOf('const modeWrap') < scorePaneSrc.indexOf('ijipu-app-open-btn') &&
-      scorePaneSrc.includes("text: '应用打开'") &&
-      scorePaneSrc.includes("setAttr('title', '使用默认应用打开')"),
+      scorePaneSrc.includes("tt('应用打开')") &&
+      scorePaneSrc.includes("setAttr('title', tt('使用默认应用打开'))"),
     '',
   )
 
@@ -1750,7 +1751,8 @@ console.log('[adj452] playhead blocks follow playVoice / instrument / engine bou
     '应用打开（adj926 改口径）：走**宿主自己的** `App.openWithDefaultApp(库内路径)`（= Obsidian 文件菜单「Open in default app」同一条），兜底才是公开 API `getFilePath()` + `window.open(…, \'_external\')`；失败必须把原文 Notice 出来',
     openExtSrc.includes('host.openWithDefaultApp(filePath)') &&
       openExtSrc.includes("window.open(adapter.getFilePath(filePath), '_external')") &&
-      openExtSrc.includes('new Notice(`用默认应用打开失败') &&
+      // adj1333：文案包 t() 后的新形态（`${e.message}` 换成模板占位 `{error}` + 变量表）
+      /new Notice\(t\('用默认应用打开失败：\{error\}', \{ error: /.test(openExtSrc) &&
       !pullsElectronAp(openExtSrc),
     '',
   )
@@ -1785,7 +1787,8 @@ console.log('[adj452] playhead blocks follow playVoice / instrument / engine bou
     '新建 JPS：菜单项注册在 `file-menu` 上、且**只对文件夹**出现（文件右键不出这一项）',
     /workspace\.on\('file-menu'/.test(mainSrcNf) &&
       /if \(!\(file instanceof TFolder\)\) return/.test(mainSrcNf) &&
-      mainSrcNf.includes("setTitle('新建 JPS 文件')"),
+      // adj1333：文案包 t() 后的新形态
+      mainSrcNf.includes("setTitle(tt('新建 JPS 文件'))"),
     '',
   )
   check(
@@ -1944,7 +1947,8 @@ console.log('[adj452] playhead blocks follow playVoice / instrument / engine bou
   check(
     '新建 JPS 菜单项与 Obsidian 自带「新建笔记 / 新建文件夹」**同组**（section = `action-primary`）',
     /\.setSection\('action-primary'\)/.test(mainSrcNf) &&
-      /\.setTitle\('新建 JPS 文件'\)\s*\n\s*\.setSection\('action-primary'\)/.test(mainSrcNf),
+      // adj1333：文案包 t() 后的新形态（`tt` = 该文件里 `t` 名字被遮蔽时的别名）
+      /\.setTitle\(tt\('新建 JPS 文件'\)\)\s*\n\s*\.setSection\('action-primary'\)/.test(mainSrcNf),
     '',
   )
 
@@ -2189,7 +2193,8 @@ console.log('[adj452] playhead blocks follow playVoice / instrument / engine bou
       /await shell\.openExternal\(target\)/.test(openExtSrc652) &&
       /Platform\.isDesktopApp/.test(openExtSrc652) &&
       /window\.open\(target, '_blank'/.test(openExtSrc652) &&
-      /new Notice\(`打开链接失败/.test(openExtSrc652),
+      // adj1333：文案包 t() 后的新形态
+      /new Notice\(t\('打开链接失败：\{error\}', \{ error: /.test(openExtSrc652),
     '',
   )
   check(
@@ -2628,12 +2633,14 @@ console.log('\n[adj725] ```jps preview: 2px 留白 / 工具条在块外侧 / 源
         // adj773：编辑按钮统一成一枚（`ijipu-edit-btn`，位置在"视图"之后，带笔图标）
         /const eb = toolbar\.createEl\('button', \{ cls: 'ijipu-play ijipu-edit-btn' \}\)/.test(pane749) &&
         /eb\.appendChild\(editIcon\(15\)\)/.test(pane749) &&
-        /eb\.createSpan\(\{ cls: 'ijipu-btn-label', text: '编辑' \}\)/.test(pane749) &&
+        // adj1333：文案包 t() 后的新形态（`text` 值仍是「编辑」，只是外面包了一层）
+        /eb\.createSpan\(\{ cls: 'ijipu-btn-label', text: tt\('编辑'\) \}\)/.test(pane749) &&
         // 右上角那枚 `</>` **已整块删除**（不是"建好再撤"）——见上面 `adj773 </> 已移除` 那条
         !/ijipu-edit-source-btn/.test(pane749.replace(/\/\*[\s\S]*?\*\//g, '')) &&
-        !/ijipu-btn-label', text: '源码' \}/.test(pane749) &&
+        !/ijipu-btn-label', text: (?:t|tt)\('源码'\) \}/.test(pane749) &&
         /if \(this\.editing\) \{/.test(fv744) &&
-        /const toggle = bar\.createEl\('button', \{ cls: 'ijipu-btn', text: '📖 看谱' \}\)/.test(fv744) &&
+        // adj1333：文案包 t() 后的新形态
+        /const toggle = bar\.createEl\('button', \{ cls: 'ijipu-btn', text: t\('📖 看谱'\) \}\)/.test(fv744) &&
         // 文件栏在**编辑态**才给按钮（预览态无按钮 ⇒ 与浮动工具条不重叠）
         !/text: '✎ 源码'/.test(fv744))
   }
@@ -3262,10 +3269,12 @@ console.log('\n[adj725] ```jps preview: 2px 留白 / 工具条在块外侧 / 源
       // adj1327：头部不再摆构建串（诊断默认关，不该一进来就看见调试信息）
       !settings730.includes('ijipu-settings-build') &&
       // adj1332（用户拍板）：构建信息**彻底去掉提交/日期**，只剩确定的两行版本
-      /插件版本 v\$\{this\.plugin\.manifest\.version\}/.test(settings730) &&
+      // adj1333：文案包 t() 后的新形态（原来两行模板串合成一条，`${…}` 换成 `{plugin}`/`{embed}` 占位）
+      /插件版本 v\{plugin\}\\n嵌入版 iJipu：v\{embed\}/.test(settings730) &&
+      /plugin: this\.plugin\.manifest\.version,/.test(settings730) &&
       !settings730.includes('BUILD_STAMP') &&
       !settings730.includes('GIT_COMMIT') &&
-      /嵌入版 iJipu：v\$\{WEBAPP_META\.appVersion\}/.test(settings730) &&
+      /embed: WEBAPP_META\.appVersion,/.test(settings730) &&
       // 图标真的在仓库里（内联的前提），且是 PNG
       existsSync('vendor/icons/Jianpu.png') &&
       readFileSync('vendor/icons/Jianpu.png').subarray(1, 4).toString('latin1') === 'PNG' &&
@@ -4244,8 +4253,9 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
   check('adj775 嵌入版视图：取 URL 抛错也必须画出可读提示 + 「重试」按钮（绝不空白）',
     /try \{[\s\S]{0,120}?url = await this\.plugin\.getEmbedUrl\(\)/.test(appView775) &&
       /catch \(e\) \{[\s\S]{0,120}?failure = e instanceof Error \? e\.message : String\(e\)/.test(appView775) &&
-      /嵌入版启动失败：\$\{failure\}/.test(appView775) &&
-      /createEl\('button', \{ cls: 'ijipu-btn', text: '重试' \}\)/.test(appView775) &&
+      // adj1333：文案包 t() 后的新形态（`${failure}` → `{error}` 占位 + `{ error: failure }`）
+      /t\('嵌入版启动失败：\{error\}', \{ error: failure \}\)/.test(appView775) &&
+      /createEl\('button', \{ cls: 'ijipu-btn', text: t\('重试'\) \}\)/.test(appView775) &&
       // 重试 = 重新跑一遍 onOpen（不必让用户去翻设置或重载 Obsidian）
       /retry\.addEventListener\('click', \(\) => \{[\s\S]{0,120}?void this\.onOpen\(\)/.test(appView775) &&
       // 负对照：把 try/catch 摘掉后，"取 URL 被包住"这条判据必须为假
@@ -4409,7 +4419,8 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
       !fv776.replace(guard, '').includes(guard))
   check('adj776 视图侧提示给出确切开关名，并提供一键「打开设置」',
     /请在「设置 → iJipu → 嵌入版」打开「使用嵌入版 iJipu（完整应用）」/.test(av776) &&
-      /createEl\('button', \{ cls: 'ijipu-btn', text: '打开设置' \}\)/.test(av776) &&
+      // adj1333：文案包 t() 后的新形态
+      /createEl\('button', \{ cls: 'ijipu-btn', text: t\('打开设置'\) \}\)/.test(av776) &&
       /openSettingsTab\('嵌入版'\)/.test(av776) &&
       // 根因路径也要钉住：开关关着 ⇒ getEmbedUrl 提前返回 null（不抛错）⇒ 所以文案必须是"未启用"而不是"启动失败"
       /if \(!this\.embedEnabled && this\.embedServer === null\) return null/.test(main776))
@@ -4626,21 +4637,23 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
   const settings788 = st788.slice(st788.indexOf('private renderSettings('), st788.indexOf('private renderEmbed('))
   const aboutOnly788 = st788.slice(st788.indexOf('private renderAbout('), st788.indexOf('private renderDiagnostics('))
   check("adj1327/adj1328 「设置」页有「显示诊断信息」开关：默认关、onChange 保存并重画（关掉时退回「设置」），且「说明」页不再有它",
-    /setName\('显示诊断信息'\)/.test(settings788) &&
+    // adj1333：文案包 t() 后的新形态（`tt` = 该文件里 `t` 名字被遮蔽时的别名）
+    /setName\(tt\('显示诊断信息'\)\)/.test(settings788) &&
       /setValue\(this\.plugin\.settings\.showDiagnostics === true\)/.test(settings788) &&
       /this\.plugin\.settings\.showDiagnostics = value/.test(settings788) &&
       /saveSettings\(\{ from: 'settingsTab' \}\)/.test(settings788) &&
       /this\.update\(\)/.test(settings788) &&
       /this\.activeTab === DIAGNOSTICS_TAB/.test(settings788) &&
-      !/setName\('显示诊断信息'\)/.test(aboutOnly788))
+      !/setName\(tt\('显示诊断信息'\)\)/.test(aboutOnly788))
   /**
    * adj1329（用户 2026-12-11：「设置，说明页里的导入音色库也应移到设置页中」）：
    * 音色库入口（名字 + 「导入 .sf2…」按钮）必须在 `renderSettings` 段内，
    * 且「说明」段（含 `renderAboutTail`）里不能再出现它。
    */
   check('adj1329 「设置」页有「音色库（高保真试听的音源）」导入入口，且「说明」页不再有它',
-    /setName\('音色库（高保真试听的音源）'\)/.test(settings788) &&
-      /setButtonText\('导入 \.sf2…'\)/.test(settings788) &&
+    // adj1333：文案包 t() 后的新形态
+    /setName\(tt\('音色库（高保真试听的音源）'\)\)/.test(settings788) &&
+      /setButtonText\(tt\('导入 \.sf2…'\)\)/.test(settings788) &&
       !/音色库（高保真试听的音源）/.test(aboutOnly788) &&
       !/导入 \.sf2…/.test(aboutOnly788))
   /**
@@ -4658,7 +4671,8 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
     //   改判"语义片段"：拼标题、写剪贴板、提示、可点/可键盘。
     /【\$\{title\}】/.test(st788) &&
       /navigator\.clipboard\?\.writeText\(text\)/.test(st788) &&
-      /已复制诊断：\$\{title\}/.test(st788) &&
+      // adj1333：文案包 t() 后的新形态（`${title}` → `{title}` 占位 + `{ title }`）
+      /t\('已复制诊断：\{title\}', \{ title \}\)/.test(st788) &&
       /box\.addEventListener\('click', copy\)/.test(st788) &&
       /box\.addEventListener\('keydown'/.test(st788) &&
       /role', 'button'/.test(st788) &&
@@ -4922,7 +4936,8 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
       /get allowExternalApi\(\): boolean \{\s*return this\.settings\.embedChannel \?\? DEFAULT_EMBED_CHANNEL/.test(main808) &&
       /set allowExternalApi\(v: boolean\) \{\s*this\.settings\.embedChannel = v\s*void this\.saveSettings\(\)/.test(main808) &&
       !/allowExternalApi = false/.test(main808) &&
-      /if \(!deps\.isEnabled\(\)\) return fail\(RPC_ERROR\.disabled/.test(rpc808) &&
+      // adj1333：文案包 t() 后的新形态（包 t() 后这一句超出行宽 ⇒ 改成块式换行）
+      /if \(!deps\.isEnabled\(\)\) \{\s*return fail\(RPC_ERROR\.disabled, t\('嵌入版通道未启用/.test(rpc808) &&
       // ④ 路径规则：绝对路径/盘符/.. /NUL 全拒
       /if \(p\.startsWith\('\/'\) \|\| p\.startsWith\('\\\\'\)\) return false/.test(rpc808) &&
       /if \(\/\^\[a-zA-Z\]:\/\.test\(p\)\) return false/.test(rpc808) &&
@@ -5299,14 +5314,16 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
       main863.replace(/if \(ranged\.box !== null\) params\.crop = ranged\.box/g, ''),
     ))
   check('adj863 "量不到墨迹"时必须**明确报错**（三处都有 Notice + 原因），不静默退回整页',
-    [...main863.matchAll(/导出范围「谱面」不可用 —— \$\{ranged\.error\}/g)].length === 3)
+    // adj1333：文案包 t() 后的新形态（`${ranged.error}` → `{error}` 占位，值走 `{ error: … }`）
+    [...main863.matchAll(/导出范围「谱面」不可用 —— \{error\}/g)].length === 3)
 
   // —— ④ 应用侧只校验 + 应用（引擎同一份；非法 crop 明确报错） ——
   check('adj863 应用侧：`parseCrop` 校验四个有限数 + 非法即 `invalidParams` + 用 `applyRangeToSvg` 应用',
     bridge863.length > 0 &&
       /function parseCrop\(raw: unknown\): RangeBox \| null \| undefined/.test(bridge863) &&
       /if \(crop === null\) \{/.test(bridge863) &&
-      /fail\(CODE\.invalidParams, 'params\.crop 必须是 \{x,y,w,h\} 四个有限数，且 w\/h > 0'\)/.test(bridge863) &&
+      // adj1333：文案包 t() 后的新形态
+      /fail\(CODE\.invalidParams, t\('params\.crop 必须是 \{x,y,w,h\} 四个有限数，且 w\/h > 0'\)\)/.test(bridge863) &&
       /const svgs = crop === undefined \? r\.svgs : r\.svgs\.map\(\(s\) => applyRangeToSvg\(s, crop\)\)/.test(bridge863) &&
       /import \{ applyRangeToSvg, type RangeBox \} from '@ijipu\/engine'/.test(bridge863) &&
       // 应用侧**不重算**几何（没有第二份 ±Npx / 阈值）
@@ -5314,8 +5331,9 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
     bridge863.length > 0 ? '' : '（找不到应用仓库：跳过跨仓断言）')
   check('adj863 负对照：应用侧去掉非法 crop 的报错 ⇒ 判据为假（会把非法参数当整页悄悄放过去）',
     bridge863.length > 0 &&
-      !/fail\(CODE\.invalidParams, 'params\.crop 必须是/.test(
-        bridge863.replace("fail(CODE.invalidParams, 'params.crop 必须是 {x,y,w,h} 四个有限数，且 w/h > 0')", ''),
+      !/fail\(CODE\.invalidParams, t\('params\.crop 必须是/.test(
+        // adj1333：负对照的替换目标也跟着换成包 t() 后的整段（否则替换不中、负对照会空转成真）
+        bridge863.replace("fail(CODE.invalidParams, t('params.crop 必须是 {x,y,w,h} 四个有限数，且 w/h > 0'))", ''),
       ))
 
   // —— ⑤ 设置项：L1 界面偏好（进 `types.ts` + 设置页下拉），**不进** `defs.ts` 的 DEFS（那是 L2） ——
@@ -5323,9 +5341,10 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
     /exportRange\?: ExportRangeSetting/.test(types863) &&
       /export type ExportRangeSetting = 'view' \| 'page' \| 'score'/.test(types863) &&
       /export const DEFAULT_EXPORT_RANGE: ExportRangeSetting = 'view'/.test(types863) &&
-      /dd\.addOption\('view', '跟随视图（与当前显示模式一致，默认）'\)/.test(settings863) &&
-      /dd\.addOption\('page', '导出页面（整页 \+ 留白）'\)/.test(settings863) &&
-      /dd\.addOption\('score', '导出谱面（墨迹 \+ 每边 2px）'\)/.test(settings863) &&
+      // adj1333：文案包 t() 后的新形态（该作用域里 `t` 被 `.addToggle((t) =>` 遮蔽 ⇒ 用 `tt`）
+      /dd\.addOption\('view', tt\('跟随视图（与当前显示模式一致，默认）'\)\)/.test(settings863) &&
+      /dd\.addOption\('page', tt\('导出页面（整页 \+ 留白）'\)\)/.test(settings863) &&
+      /dd\.addOption\('score', tt\('导出谱面（墨迹 \+ 每边 2px）'\)\)/.test(settings863) &&
       /this\.plugin\.settings\.exportRange = v === 'view' \? 'view' : v === 'score' \? 'score' : 'page'/.test(settings863))
   check('adj863 负对照：`exportRange` 不得混进 `defs.ts` 的 DEFS（那是**跟着谱走**的 L2，会把本机偏好写进别人的谱）',
     !/exportRange/.test(defs863))
@@ -5417,7 +5436,7 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
     /range: plugin\.settings\.exportRange \?\? DEFAULT_EXPORT_RANGE,/.test(pane864) &&
       /imageScale: plugin\.settings\.imageScale \?\? DEFAULT_IMAGE_SCALE,/.test(pane864) &&
       /import \{ DEFAULT_EXPORT_RANGE, DEFAULT_IMAGE_SCALE \} from '\.\/types'/.test(pane864) &&
-      /paneModeLabel: MODE_LABEL\[paneMode\],/.test(pane864) &&
+      /paneModeLabel: modeLabelOf\(paneMode\),/.test(pane864) &&
       /if \(it\.checked !== undefined\) item\.setChecked\(it\.checked\)/.test(pane864) &&
       /checked: ctx\.range === 'view',/.test(menu864) &&
       /checked: ctx\.range === 'page',/.test(menu864) &&
@@ -5440,11 +5459,13 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
       /await copyPngBytesToClipboard\(withDpi\)/.test(main864))
   check('adj864 DPI = 72 × scale（2× ⇒ 144）；多页谱**只复制第 1 页**并如实说明（不假装复制了全部）',
     /const dpi = dpiForScale\(scale\)/.test(main864) &&
-      /已复制第 1 页图片（\$\{scale\}×，\$\{dpi\} DPI；这份谱共 \$\{pages\} 页/.test(main864) &&
-      /已复制图片（\$\{scale\}×，\$\{dpi\} DPI）/.test(main864))
+      // adj1333：文案包 t() 后的新形态（`${…}` 换成 `{scale}`/`{dpi}`/`{pages}` 占位）
+      /已复制第 1 页图片（\{scale\}×，\{dpi\} DPI；这份谱共 \{pages\} 页/.test(main864) &&
+      /已复制图片（\{scale\}×，\{dpi\} DPI）/.test(main864))
   check('adj864 剪贴板能力缺失时**如实报错**（ClipboardItem / navigator.clipboard.write 都要查）',
     /typeof ClipboardItem === 'undefined' \|\| navigator\.clipboard\?\.write === undefined/.test(main864) &&
-      /throw new Error\('当前环境不支持写入剪贴板图片（可改用「导出 PNG」命令，会存到谱面同目录）'\)/.test(main864) &&
+      // adj1333：文案包 t() 后的新形态
+      /throw new Error\(t\('当前环境不支持写入剪贴板图片（可改用「导出 PNG」命令，会存到谱面同目录）'\)\)/.test(main864) &&
       /new ClipboardItem\(\{ 'image\/png': blob \}\)/.test(main864))
   check('adj864 负对照：不补 pHYs（直接用 `bytes` 写剪贴板）⇒ 判据为假 —— 那正是"粘进 Word 变巨图"的由来',
     !/await copyPngBytesToClipboard\(withDpi\)/.test(
@@ -5760,7 +5781,8 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
   const api868 = existsSync('docs/OBSIDIAN-API.md') ? String(readFileSync('docs/OBSIDIAN-API.md', 'utf8')) : ''
 
   check('adj868 设置项改名并写清两个方向：插件 → 应用（导出 PNG/MIDI/复制为图片）+ 应用 → 插件（仅供开发与将来）',
-    /\.setName\('嵌入版通道（导出图片 \/ MIDI 需要）'\)/.test(set868) &&
+    // adj1333：文案包 t() 后的新形态（该作用域里 `t` 被 `.addToggle((t) =>` 遮蔽 ⇒ 用 `tt`）
+    /\.setName\(tt\('嵌入版通道（导出图片 \/ MIDI 需要）'\)\)/.test(set868) &&
       /· 插件 → 应用：导出 PNG 图片、导出 MIDI、复制为图片/.test(set868) &&
       /· 应用 → 插件：能力探测与渲染（目前仅供开发与将来使用，日常用不到）/.test(set868) &&
       /本开关会记住/.test(set868) &&
@@ -5925,7 +5947,7 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
       /this\.settings\.exportRange \?\? DEFAULT_EXPORT_RANGE/.test(main873) &&
       /range: plugin\.settings\.exportRange \?\? DEFAULT_EXPORT_RANGE,/.test(pane873) &&
       /dd\.setValue\(this\.plugin\.settings\.exportRange \?\? DEFAULT_EXPORT_RANGE\)/.test(set873) &&
-      /dd\.addOption\('view', '跟随视图（与当前显示模式一致，默认）'\)/.test(set873) &&
+      /dd\.addOption\('view', tt\('跟随视图（与当前显示模式一致，默认）'\)\)/.test(set873) &&
       // 旧口径必须消失：默认标记不再挂在「导出页面」上
       !/导出页面（整页 \+ 留白，默认）/.test(set873))
   check('adj873 负对照：把默认值写回 `\'page\'` ⇒ 上面那条判据为假（默认口径真的由这一行决定）',
@@ -6251,9 +6273,10 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
     /imageScale\?: ImageScaleSetting/.test(types) &&
     /export type ImageScaleSetting = 1 \| 2 \| 4/.test(types) &&
     /export const DEFAULT_IMAGE_SCALE: ImageScaleSetting = 2/.test(types) &&
-    /dd\.addOption\('1', '1×（72 DPI）'\)/.test(settings) &&
-    /dd\.addOption\('2', '2×（144 DPI，默认）'\)/.test(settings) &&
-    /dd\.addOption\('4', '4×（288 DPI）'\)/.test(settings) &&
+    // adj1333：文案包 t() 后的新形态（该作用域里 `t` 被 `.addToggle((t) =>` 遮蔽 ⇒ 用 `tt`）
+    /dd\.addOption\('1', tt\('1×（72 DPI）'\)\)/.test(settings) &&
+    /dd\.addOption\('2', tt\('2×（144 DPI，默认）'\)\)/.test(settings) &&
+    /dd\.addOption\('4', tt\('4×（288 DPI）'\)\)/.test(settings) &&
     /dd\.setValue\(String\(this\.plugin\.settings\.imageScale \?\? DEFAULT_IMAGE_SCALE\)\)/.test(settings) &&
     /this\.plugin\.settings\.imageScale = v === '1' \? 1 : v === '4' \? 4 : 2/.test(settings) &&
     // 菜单里点 1×/2×/4× = 改这个设置（与「导出范围」点法一致）：**存盘**才算持久化
@@ -6329,12 +6352,16 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
   check('adj912 负对照：在 `main.ts` 里手写一份序号循环（`${saveBase} ${i}`）⇒ 同一条判据判假',
     !namingViaPure912(`${main912}\n    const p = \`\${saveBase} \${i}.png\`\n`) && namingViaPure912(main912))
   check('adj912 「量不到墨迹」时两个新出口也**明确报错**（Notice + 原因），不静默退回整页',
-    /iJipu：保存为 PNG 失败 —— \$\{ranged\.error\}/.test(main912) &&
-      /iJipu：保存为 SVG 失败 —— \$\{ranged\.error\}/.test(main912) &&
+    // adj1333：文案包 t() 后的新形态（`${ranged.error}` → `{error}` 占位，值走 `{ error: ranged.error }`）
+    /iJipu：保存为 PNG 失败 —— \{error\}'.*?\{ error: ranged\.error \}/.test(main912) &&
+      /iJipu：保存为 SVG 失败 —— \{error\}'.*?\{ error: ranged\.error \}/.test(main912) &&
       /if \(ranged\.error !== undefined\) \{/.test(bodyOf912(main912, 'saveScorePng')) &&
       /if \(ranged\.error !== undefined\) \{/.test(bodyOf912(main912, 'saveScoreSvg')))
   check('adj912 负对照：把保存出口那句"范围不可用"的报错删掉 ⇒ 同一条判据判假（不静默退回整页）',
-    !/iJipu：保存为 PNG 失败 —— \$\{ranged\.error\}/.test(main912.replace('iJipu：保存为 PNG 失败 —— ${ranged.error}', '（静默）')))
+    // adj1333：替换目标同步成包 t() 后的整段（否则替换不中、负对照会空转成真）
+    !/iJipu：保存为 PNG 失败 —— \{error\}'.*?\{ error: ranged\.error \}/.test(
+      main912.replace("new Notice(t('iJipu：保存为 PNG 失败 —— {error}', { error: ranged.error }), 8000)", ''),
+    ))
 
   // —— ⑧ 视图（导出范围）对**四个**出口都生效（用户裁定 ④；分辨率只对位图两项生效） ——
   /**
@@ -7674,15 +7701,18 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
     (['right', 'tab', 'current', 'defaultApp'] as const).every(
       (m) => planJpsInitialView({ mode: m, isDesktop: false, embedded: false, embedEnabled: true }) === 'preview',
     ) &&
-      /if \(!Platform\.isDesktopApp\) \{[\s\S]{0,140}?new Notice\('完整编辑器（嵌入版 iJipu）仅桌面端可用[\s\S]{0,120}?return/.test(main926),
+      /if \(!Platform\.isDesktopApp\) \{[\s\S]{0,140}?new Notice\(t\('完整编辑器（嵌入版 iJipu）仅桌面端可用[\s\S]{0,120}?return/.test(main926),
     `jpsViewType=${JPS || '（没读到！）'}`)
   check('adj926 手机端负对照：去掉平台那条判据（手机端也进路由）⇒ 上面那条判假',
     !planJpsInitialView({ mode: 'right', isDesktop: false, embedded: false, embedEnabled: true })
       .startsWith('embed'))
-  check('adj926 左侧 ribbon 图标没挪：仍是 `addRibbonIcon(\'music\', \'打开爱记谱\')`（本轮一行未动）',
-    /addRibbonIcon\('music', '打开爱记谱'/.test(main926))
+  check('adj926 左侧 ribbon 图标没挪：仍是 `addRibbonIcon(\'music\', 打开爱记谱)`（本轮一行未动；adj1333 起文案包了 `t()`）',
+    // adj1333：文案包 t() 后的新形态
+    /addRibbonIcon\('music', t\('打开爱记谱'\)/.test(main926))
   check('adj926 ribbon 负对照：换掉那个图标名/文案 ⇒ 上面那条判假',
-    !/addRibbonIcon\('music', '打开爱记谱'/.test(main926.replace("addRibbonIcon('music', '打开爱记谱'", "addRibbonIcon('piano', '打开发记谱')")))
+    !/addRibbonIcon\('music', t\('打开爱记谱'\)/.test(
+      main926.replace("addRibbonIcon('music', t('打开爱记谱'", "addRibbonIcon('piano', t('打开发记谱')"),
+    ))
 
   // ───────────────── ② 默认应用：**真的调用**外开链路（electron 已被换成记录的替身） ─────────────────
 
@@ -8169,13 +8199,14 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
 
   // ───────────────── ④ 手机端 / ribbon：一行未改（与 adj926 同判据重跑一遍） ─────────────────
 
-  check('adj931 手机端 / `![[xx.jps]]` 内嵌 / 左侧 ribbon **一行未改**：四档仍是轻量预览，ribbon 仍是 `addRibbonIcon(\'music\', \'打开爱记谱\')`',
+  check('adj931 手机端 / `![[xx.jps]]` 内嵌 / 左侧 ribbon **一行未改**：四档仍是轻量预览，ribbon 仍是 `addRibbonIcon(\'music\', 打开爱记谱)`（adj1333 起文案包了 `t()`）',
     modes931.every((m) => planJpsInitialView({ mode: m, isDesktop: false, embedded: false, embedEnabled: true }) === 'preview') &&
       modes931.every((m) => planJpsInitialView({ mode: m, isDesktop: true, embedded: true, embedEnabled: true }) === 'preview') &&
-      /addRibbonIcon\('music', '打开爱记谱'/.test(main931))
+      // adj1333：文案包 t() 后的新形态
+      /addRibbonIcon\('music', t\('打开爱记谱'\)/.test(main931))
   check('adj931 手机端 / ribbon 负对照：改掉 ribbon 的图标名 ⇒ 上面那条判假',
-    !/addRibbonIcon\('music', '打开爱记谱'/.test(
-      main931.replace("addRibbonIcon('music', '打开爱记谱'", "addRibbonIcon('piano', '打开发记谱')"),
+    !/addRibbonIcon\('music', t\('打开爱记谱'\)/.test(
+      main931.replace("addRibbonIcon('music', t('打开爱记谱'", "addRibbonIcon('piano', t('打开发记谱')"),
     ))
   check('adj931 「打开 .jps 的方式」四档分档一行未改（`planEmbedTarget` 仍是老结果）',
     planEmbedTarget('current', true).kind === 'replace-source' &&
@@ -8641,7 +8672,8 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
       planEmbedTarget('tab', true).detachSource === true &&
       !keepsSourceOnPreview('tab'))
   check('adj934 ④ 不回退 adj931：手机端 / `![[xx.jps]]` 内嵌 / 左侧 ribbon 一行未改',
-    /addRibbonIcon\('music', '打开爱记谱'/.test(main934))
+    // adj1333：文案包 t() 后的新形态
+    /addRibbonIcon\('music', t\('打开爱记谱'\)/.test(main934))
   check('adj934 ④ 边界：**没有**为了少一帧去猴补丁宿主（`getLeaf` / `getTypeByExtension` / `openFile` / `history.back` 一个都没被改写）',
     !/workspace\.getLeaf\s*=[^=]/.test(codeOf(main934)) &&
       !/viewRegistry\s*\.\s*getTypeByExtension\s*=[^=]/.test(codeOf(main934)) &&

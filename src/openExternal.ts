@@ -24,6 +24,7 @@
  *    否则用户在外部应用里看到的是旧版本。
  */
 import { FileSystemAdapter, Notice, Platform, type App } from 'obsidian'
+import { t } from './i18n'
 
 /**
  * adj652（用户要求："链接文本自动转换为链接，点击即可打开链接"）：
@@ -60,7 +61,7 @@ export async function openUrlExternally(url: string): Promise<void> {
       await shell.openExternal(target)
       return
     } catch (e) {
-      new Notice(`打开链接失败：${e instanceof Error ? e.message : String(e)}`)
+      new Notice(t('打开链接失败：{error}', { error: e instanceof Error ? e.message : String(e) }))
       return
     }
   }
@@ -84,7 +85,7 @@ export function canOpenWithDefaultApp(app: App): boolean {
  */
 export async function openWithDefaultApp(app: App, filePath: string): Promise<boolean> {
   if (!Platform.isDesktopApp) {
-    new Notice('「应用打开」只在桌面端可用')
+    new Notice(t('「应用打开」只在桌面端可用'))
     return false
   }
   /**
@@ -121,20 +122,20 @@ export async function openWithDefaultApp(app: App, filePath: string): Promise<bo
       await host.openWithDefaultApp(filePath)
       return true
     } catch (e) {
-      new Notice(`用默认应用打开失败：${e instanceof Error ? e.message : String(e)}`)
+      new Notice(t('用默认应用打开失败：{error}', { error: e instanceof Error ? e.message : String(e) }))
       return false
     }
   }
   const adapter = app.vault.adapter
   if (!(adapter instanceof FileSystemAdapter)) {
-    new Notice('当前库不是本地文件系统，无法用默认应用打开')
+    new Notice(t('当前库不是本地文件系统，无法用默认应用打开'))
     return false
   }
   try {
     window.open(adapter.getFilePath(filePath), '_external')
     return true
   } catch (e) {
-    new Notice(`用默认应用打开失败：${e instanceof Error ? e.message : String(e)}`)
+    new Notice(t('用默认应用打开失败：{error}', { error: e instanceof Error ? e.message : String(e) }))
     return false
   }
 }

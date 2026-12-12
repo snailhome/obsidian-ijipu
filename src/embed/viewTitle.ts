@@ -36,11 +36,16 @@
  *     （调用方只记录一句，不抛错、不影响功能）。
  */
 
+import { t } from '../i18n'
+
 /**
  * 应用自己的名字（**只在"这个视图没有承载任何 `.jps`"时**才用作标题）。
  *
  * 用户口径里的"任何位置都不再出现「爱记谱」"指的是**承载了某份 `.jps` 的视图**；
  * 点左侧 ribbon 图标打开、还没选谱时没有文件名可显示，那时显示应用名是唯一合理的选择。
+ *
+ * ⚠ 这里存**中文原文**（模块顶层不能调 `t()`，那时语言目录还没初始化）；
+ * 翻译在**用到它的时候**做 —— 见 `jpsViewTitle()` 的默认参数 `t(APP_DISPLAY_TEXT)`。
  */
 export const APP_DISPLAY_TEXT = '爱记谱'
 
@@ -48,11 +53,11 @@ export const APP_DISPLAY_TEXT = '爱记谱'
  * 承载某份 `.jps` 的视图该显示的标题。
  *
  * @param activeFileName 当前承载的文件名（**含扩展名**，例如 `半山听雨.jps`）；没承载就传 `null`
- * @param fallback 没有文件时的标题（默认应用名）
+ * @param fallback 没有文件时的标题（默认应用名；**调用时**才翻译，见上方说明）
  */
 export function jpsViewTitle(
   activeFileName: string | null | undefined,
-  fallback: string = APP_DISPLAY_TEXT,
+  fallback: string = t(APP_DISPLAY_TEXT),
 ): string {
   const name = typeof activeFileName === 'string' ? activeFileName.trim() : ''
   return name === '' ? fallback : name

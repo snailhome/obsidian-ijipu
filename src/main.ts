@@ -28,6 +28,7 @@ import { fileNameOf, uniqueNameIn } from './savePath'
 // adj1009：预览跟随嵌入版主题（纯解析函数，见该文件头；只决定预览 CSS 类，不碰导出）
 import { resolvePreviewTheme } from './previewTheme'
 import { IJipuBridge } from './embed/bridge'
+import { DEFAULT_LOCALE, LOCALE_KEY, getLocale, initLocale, normalizeLocale, t, type Locale } from './i18n'
 import { embedEditLeavesObsidian, keepsSourceOnPreview, pickRightSidebarLeaf, planEmbedTarget, planSourceLeafDisposal } from './embed/openPlan'
 /**
  * adj741（用户决定：按 P0"一版多端"做，见任务 1）—— **嵌入版 iJipu 的本地服务必须按需加载**。
@@ -48,6 +49,7 @@ import workletCode from '../spessasynth_processor.min.js'
 /** adj1332：直接以 `workletCode` 引用（评审不再需要 `as string` 断言；esbuild 视作字符串） */
 // adj796：完整诊断报告里要报"构建信息 / 嵌入版版本"，故在此导入（两者都是构建期生成、无运行时开销）
 import { WEBAPP_META } from './gen/webappAssets'
+import { t as tt } from './i18n'
 
 /** 插件内事件广播：设置面板保存后触发，打开中的谱面据此即时重渲染 */
 export const SETTINGS_CHANGED = 'settings-changed'
@@ -62,7 +64,7 @@ export const GUIDES_CHANGED = 'guides-changed'
  */
 async function copyPngBytesToClipboard(bytes: Uint8Array): Promise<void> {
   if (typeof ClipboardItem === 'undefined' || navigator.clipboard?.write === undefined) {
-    throw new Error('当前环境不支持写入剪贴板图片（可改用「导出 PNG」命令，会存到谱面同目录）')
+    throw new Error(t('当前环境不支持写入剪贴板图片（可改用「导出 PNG」命令，会存到谱面同目录）'))
   }
   const blob = new Blob([bytes as unknown as BlobPart], { type: 'image/png' })
   await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
@@ -273,7 +275,7 @@ export default class IJipuPlugin extends Plugin {
       const view = this.app.workspace.getActiveViewOfType(IJipuFileView)
       if (view) {
         const source = view.getViewData()
-        if (source.trim() !== '') return { source, label: view.file?.basename ?? '当前 .jps', file: view.file, block: null }
+        if (source.trim() !== '') return { source, label: view.file?.basename ?? t('当前 .jps'), file: view.file, block: null }
       }
       const editor = this.app.workspace.activeEditor?.editor
       const mdFile = this.app.workspace.getActiveFile()
@@ -284,7 +286,7 @@ export default class IJipuPlugin extends Plugin {
         if (hit) {
           const lines = doc.split('\n')
           const body = lines.slice(hit.bodyStart - 1, hit.bodyEnd).join('\n')
-          return { source: body, label: `${mdFile?.basename ?? '笔记'} 第 ${hit.fenceStart} 行起`, file: mdFile, block: { start: hit.bodyStart, end: hit.bodyEnd } }
+          return { source: body, label: t('{name} 第 {line} 行起', { name: mdFile?.basename ?? t('笔记'), line: hit.fenceStart }), file: mdFile, block: { start: hit.bodyStart, end: hit.bodyEnd } }
         }
       }
       const file = mdFile
@@ -306,7 +308,7 @@ export default class IJipuPlugin extends Plugin {
 
     this.addCommand({
       id: 'format-jps-block',
-      name: '格式化当前谱面源码（光标所在代码块）',
+      name: t('格式化当前谱面源码（光标所在代码块）'),
       checkCallback: (checking) => {
         const ctx = contextSource()
         if (!ctx) return false
@@ -316,7 +318,7 @@ export default class IJipuPlugin extends Plugin {
             if (!c) return
             const fixed = this.api.format(c.source)
             if (fixed === c.source) {
-              new Notice('iJipu：已经符合规范，无需修改')
+              new Notice(t('iJipu：已经符合规范，无需修改'))
               return
             }
             if (c.block) {
@@ -326,13 +328,13 @@ export default class IJipuPlugin extends Plugin {
                 const from = { line: c.block.start - 1, ch: 0 }
                 const to = { line: c.block.end - 1, ch: (lines[c.block.end - 1] ?? '').length }
                 editor.replaceRange(fixed, from, to)
-                new Notice('iJipu：已按应用规范格式化该代码块')
+                new Notice(t('iJipu：已按应用规范格式化该代码块'))
                 return
               }
             }
             if (c.file) {
               await this.app.vault.process(c.file, () => fixed)
-              new Notice('iJipu：已按应用规范格式化该谱面')
+              new Notice(t('iJipu：已按应用规范格式化该谱面'))
             }
           })()
         }
@@ -342,7 +344,7 @@ export default class IJipuPlugin extends Plugin {
 
     this.addCommand({
       id: 'lint-jps',
-      name: '校验当前谱面（错误 / 告警）',
+      name: t('校验当前谱面（错误 / 告警）'),
       checkCallback: (checking) => {
         if (!contextSource()) return false
         if (!checking) {
@@ -351,14 +353,16 @@ export default class IJipuPlugin extends Plugin {
             if (!c) return
             const r = this.api.lint(c.source)
             if (r.ok && r.warnings.length === 0) {
-              new Notice(`iJipu：${c.label} 没有发现问题 ✓`)
+              new Notice(t('iJipu：{label} 没有发现问题 ✓', { label: c.label }))
               return
             }
             const first = (r.errors[0] ?? r.warnings[0]) as { text?: string; line?: number } | undefined
-            const where = first?.line !== undefined ? `第 ${first.line} 行：` : ''
+            const where = first?.line !== undefined ? t('第 {line} 行：', { line: first.line }) : ''
             new Notice(
-              `iJipu：错误 ${r.errors.length} 个、告警 ${r.warnings.length} 个` +
-                (first ? `｜${where}${String(first.text ?? '').slice(0, 60)}` : ''),
+              t('iJipu：错误 {errors} 个、告警 {warnings} 个', {
+                errors: r.errors.length,
+                warnings: r.warnings.length,
+              }) + (first ? `｜${where}${String(first.text ?? '').slice(0, 60)}` : ''),
               6000,
             )
           })()
@@ -374,7 +378,7 @@ export default class IJipuPlugin extends Plugin {
      */
     this.addCommand({
       id: 'export-jps-png',
-      name: '导出当前谱面为 PNG（需要嵌入版通道）',
+      name: t('导出当前谱面为 PNG（需要嵌入版通道）'),
       checkCallback: (checking) => {
         if (!contextSource()) return false
         if (!checking) {
@@ -382,7 +386,7 @@ export default class IJipuPlugin extends Plugin {
             const c = await contextSourceAsync()
             if (!c) return
             if (this.appRpc === null) {
-              new Notice('iJipu：嵌入版通道不可用（请先打开一次嵌入版 iJipu）')
+              new Notice(t('iJipu：嵌入版通道不可用（请先打开一次嵌入版 iJipu）'))
               return
             }
             try {
@@ -399,7 +403,7 @@ export default class IJipuPlugin extends Plugin {
                 ping = `render.svg 探针通了 ✓（${r.svgs.length} 页）`
               } catch (e) {
                 ping = `render.svg 探针也不通 ✗ —— ${e instanceof Error ? e.message : String(e)}`
-                new Notice(`iJipu：嵌入版通道不通（${ping}）`, 8000)
+                new Notice(t('iJipu：嵌入版通道不通（{ping}）', { ping }), 8000)
                 this.lastEmbedError = `${new Date().toLocaleTimeString()} · ${ping}`
                 return
               }
@@ -410,7 +414,7 @@ export default class IJipuPlugin extends Plugin {
                */
               const ranged = this.applyExportRange(c.source, probeSvgs)
               if (ranged.error !== undefined) {
-                new Notice(`iJipu：导出范围「谱面」不可用 —— ${ranged.error}`, 8000)
+                new Notice(t('iJipu：导出范围「谱面」不可用 —— {error}', { error: ranged.error }), 8000)
                 this.lastEmbedError = `${new Date().toLocaleTimeString()} · 导出谱面范围不可用：${ranged.error}`
                 return
               }
@@ -433,10 +437,10 @@ export default class IJipuPlugin extends Plugin {
                 else await this.app.vault.createBinary(path, bytesAsBuffer)
                 made.push(name)
               }
-              new Notice(`iJipu：已导出 ${made.join('、')}`)
+              new Notice(t('iJipu：已导出 {names}', { names: made.join('、') }))
             } catch (e) {
               // 诚实报错：通道未启用/嵌入版没开/应用侧渲染失败 —— 原因原样透出 ✓
-              new Notice(`iJipu：PNG 导出失败 —— ${e instanceof Error ? e.message : String(e)}`, 6000)
+              new Notice(t('iJipu：PNG 导出失败 —— {error}', { error: e instanceof Error ? e.message : String(e) }), 6000)
             }
           })()
         }
@@ -452,7 +456,7 @@ export default class IJipuPlugin extends Plugin {
      */
     this.addCommand({
       id: 'export-jps-midi',
-      name: '导出当前谱面为 MIDI（需要嵌入版通道）',
+      name: t('导出当前谱面为 MIDI（需要嵌入版通道）'),
       checkCallback: (checking) => {
         if (!contextSource()) return false
         if (!checking) {
@@ -460,7 +464,7 @@ export default class IJipuPlugin extends Plugin {
             const c = await contextSourceAsync()
             if (!c) return
             if (this.appRpc === null) {
-              new Notice('iJipu：嵌入版通道不可用（请先打开一次嵌入版 iJipu）')
+              new Notice(t('iJipu：嵌入版通道不可用（请先打开一次嵌入版 iJipu）'))
               return
             }
             try {
@@ -473,9 +477,9 @@ export default class IJipuPlugin extends Plugin {
               const existing = this.app.vault.getAbstractFileByPath(path)
               if (existing instanceof TFile) await this.app.vault.modifyBinary(existing, bytes.buffer as ArrayBuffer)
               else await this.app.vault.createBinary(path, bytes.buffer as ArrayBuffer)
-              new Notice(`iJipu：已导出 ${base}.mid（${res.bytes} 字节）`)
+              new Notice(t('iJipu：已导出 {file}（{bytes} 字节）', { file: `${base}.mid`, bytes: res.bytes }))
             } catch (e) {
-              new Notice(`iJipu：MIDI 导出失败 —— ${e instanceof Error ? e.message : String(e)}`, 6000)
+              new Notice(t('iJipu：MIDI 导出失败 —— {error}', { error: e instanceof Error ? e.message : String(e) }), 6000)
             }
           })()
         }
@@ -485,7 +489,7 @@ export default class IJipuPlugin extends Plugin {
 
     this.addCommand({
       id: 'copy-jps-svg',
-      name: '复制当前谱面的 SVG 源码到剪贴板',
+      name: t('复制当前谱面的 SVG 源码到剪贴板'),
       checkCallback: (checking) => {
         if (!contextSource()) return false
         if (!checking) {
@@ -502,7 +506,7 @@ export default class IJipuPlugin extends Plugin {
 
     this.addCommand({
       id: 'export-jps-svg',
-      name: '导出当前谱面为 SVG 文件（存到同目录）',
+      name: t('导出当前谱面为 SVG 文件（存到同目录）'),
       checkCallback: (checking) => {
         if (!contextSource()) return false
         if (!checking) {
@@ -512,13 +516,13 @@ export default class IJipuPlugin extends Plugin {
             // adj965k：这条命令也是**插件自己的引擎**出口（不经嵌入版）⇒ 图片资源同样要递进去
             const r = this.api.renderSvg(c.source, undefined, await this.exportAssets(c.source))
             if (!r.ok) {
-              new Notice(`iJipu：无法渲染 —— ${r.error ?? '未知原因'}`)
+              new Notice(t('iJipu：无法渲染 —— {reason}', { reason: r.error ?? t('未知原因') }))
               return
             }
             // adj863（T-3）：同上——按设置裁到所选范围
             const ranged = this.applyExportRange(c.source, r.svgs)
             if (ranged.error !== undefined) {
-              new Notice(`iJipu：导出范围「谱面」不可用 —— ${ranged.error}`, 8000)
+              new Notice(t('iJipu：导出范围「谱面」不可用 —— {error}', { error: ranged.error }), 8000)
               return
             }
             const dir = c.file?.parent?.path ?? ''
@@ -532,7 +536,7 @@ export default class IJipuPlugin extends Plugin {
               else await this.app.vault.create(path, ranged.svgs[i])
               made.push(name)
             }
-            new Notice(`iJipu：已导出 ${made.join('、')}`)
+            new Notice(t('iJipu：已导出 {names}', { names: made.join('、') }))
           })()
         }
         return true
@@ -549,6 +553,11 @@ export default class IJipuPlugin extends Plugin {
 
   async onload(): Promise<void> {
     await this.loadSettings()
+    /**
+     * adj1333：界面语言。读的是与嵌入版共用的 `ijipu.locale`（落 `data.json` 的 `embedKv`），
+     * 必须在建设置页 / 注册视图之前定好，否则第一屏先按中文画。
+     */
+    initLocale(this.embedKvGet(LOCALE_KEY))
     /**
      * adj1009：预览主题的初始状态必须在**注册视图之前**定好（否则第一帧先按白纸画一版）。
      * 之后由三处触发更新：嵌入版改主题（`embedKvSet`）、插件设置保存、Obsidian/系统深浅变化。
@@ -595,7 +604,7 @@ export default class IJipuPlugin extends Plugin {
         if (!(file instanceof TFolder)) return
         menu.addItem((item) =>
           item
-            .setTitle('新建 JPS 文件')
+            .setTitle(tt('新建 JPS 文件'))
             .setSection('action-primary')
             .setIcon('file-plus')
             .onClick(() => void createJpsFile(this.app, file)),
@@ -722,7 +731,7 @@ export default class IJipuPlugin extends Plugin {
     this.registerEvent(this.app.workspace.on('active-leaf-change', () => this.logSourceModeEvent('active-leaf-change')))
     this.addCommand({
       id: 'open-app',
-      name: '打开爱记谱',
+      name: t('打开爱记谱'),
       callback: () => void this.openIjipuApp(),
     })
     /**
@@ -764,7 +773,7 @@ export default class IJipuPlugin extends Plugin {
      */
     this.addCommand({
       id: 'format-jps',
-      name: '格式化当前 .jps 源码（应用规范）',
+      name: t('格式化当前 .jps 源码（应用规范）'),
       checkCallback: (checking) => {
         const view = this.app.workspace.getActiveViewOfType(IJipuFileView)
         if (!view) return false
@@ -1102,9 +1111,12 @@ export default class IJipuPlugin extends Plugin {
     if (cached !== null && page !== null && (Math.abs(cached.pageW - page[2]) > 1 || Math.abs(cached.pageH - page[3]) > 1)) {
       return {
         box: null,
-        error:
-          `预览与嵌入版的页面尺寸不一致（预览 ${Math.round(cached.pageW)}×${Math.round(cached.pageH)}，` +
-          `嵌入版 ${Math.round(page[2])}×${Math.round(page[3])}）—— 请让两边的页面设置一致，或改用「导出页面」范围`,
+        error: t('预览与嵌入版的页面尺寸不一致（预览 {pw}×{ph}，嵌入版 {ew}×{eh}）—— 请让两边的页面设置一致，或改用「导出页面」范围', {
+          pw: Math.round(cached.pageW),
+          ph: Math.round(cached.pageH),
+          ew: Math.round(page[2]),
+          eh: Math.round(page[3]),
+        }),
       }
     }
     const ink = pane !== undefined ? pane.box : (cached?.box ?? null)
@@ -1115,7 +1127,7 @@ export default class IJipuPlugin extends Plugin {
       ink,
       pad: RANGE_PAD_DEFAULT,
     })
-    if (!out.ok) return { box: null, error: out.reason ?? '量不到墨迹盒' }
+    if (!out.ok) return { box: null, error: out.reason ?? t('量不到墨迹盒') }
     return { box: out.box }
   }
 
@@ -1157,7 +1169,7 @@ export default class IJipuPlugin extends Plugin {
     pane?: { box: RangeBox | null; mode: 'page' | 'full' | 'score' },
   ): Promise<void> {
     if (this.appRpc === null) {
-      new Notice('iJipu：嵌入版通道不可用（请先打开一次嵌入版 iJipu，再复制图片）', 8000)
+      new Notice(t('iJipu：嵌入版通道不可用（请先打开一次嵌入版 iJipu，再复制图片）'), 8000)
       return
     }
     try {
@@ -1167,7 +1179,7 @@ export default class IJipuPlugin extends Plugin {
       const probe = await this.appRpc.request<{ svgs: string[] }>('render.svg', { source, assets: exportAssets }, 4000)
       const ranged = this.resolveRangeBox(source, probe.svgs, pane)
       if (ranged.error !== undefined) {
-        new Notice(`iJipu：复制为图片失败 —— ${ranged.error}`, 8000)
+        new Notice(t('iJipu：复制为图片失败 —— {error}', { error: ranged.error }), 8000)
         return
       }
       const params: Record<string, unknown> = { source, scale, assets: exportAssets }
@@ -1175,7 +1187,7 @@ export default class IJipuPlugin extends Plugin {
       const res = await this.appRpc.request<{ pngs: string[] }>('render.png', params)
       const first = res.pngs[0]
       if (first === undefined) {
-        new Notice('iJipu：复制为图片失败 —— 应用没有返回图片')
+        new Notice(t('iJipu：复制为图片失败 —— 应用没有返回图片'))
         return
       }
       const b64 = first.split(',')[1] ?? ''
@@ -1186,11 +1198,15 @@ export default class IJipuPlugin extends Plugin {
       const pages = res.pngs.length
       new Notice(
         pages > 1
-          ? `iJipu：已复制第 1 页图片（${scale}×，${dpi} DPI；这份谱共 ${pages} 页，其余请用「导出 PNG」命令）`
-          : `iJipu：已复制图片（${scale}×，${dpi} DPI）`,
+          ? t('iJipu：已复制第 1 页图片（{scale}×，{dpi} DPI；这份谱共 {pages} 页，其余请用「导出 PNG」命令）', {
+              scale,
+              dpi,
+              pages,
+            })
+          : t('iJipu：已复制图片（{scale}×，{dpi} DPI）', { scale, dpi }),
       )
     } catch (e) {
-      new Notice(`iJipu：复制为图片失败 —— ${e instanceof Error ? e.message : String(e)}`, 8000)
+      new Notice(t('iJipu：复制为图片失败 —— {error}', { error: e instanceof Error ? e.message : String(e) }), 8000)
     }
   }
 
@@ -1212,19 +1228,19 @@ export default class IJipuPlugin extends Plugin {
     const assets = await this.exportAssets(source)
     const r = this.api.renderSvg(source, undefined, assets)
     if (!r.ok) {
-      new Notice(`iJipu：无法渲染 —— ${r.error ?? '未知原因'}`)
+      new Notice(t('iJipu：无法渲染 —— {reason}', { reason: r.error ?? t('未知原因') }))
       return
     }
     const ranged = this.applyExportRange(source, r.svgs, pane)
     if (ranged.error !== undefined) {
-      new Notice(`iJipu：导出范围「谱面」不可用 —— ${ranged.error}`, 8000)
+      new Notice(t('iJipu：导出范围「谱面」不可用 —— {error}', { error: ranged.error }), 8000)
       return
     }
     try {
       await navigator.clipboard.writeText(ranged.svgs.join('\n<!-- 分页 -->\n'))
-      new Notice(`iJipu：已复制 ${ranged.svgs.length} 页 SVG 源码到剪贴板`)
+      new Notice(t('iJipu：已复制 {pages} 页 SVG 源码到剪贴板', { pages: ranged.svgs.length }))
     } catch (e) {
-      new Notice(`iJipu：复制失败 —— ${e instanceof Error ? e.message : String(e)}`, 6000)
+      new Notice(t('iJipu：复制失败 —— {error}', { error: e instanceof Error ? e.message : String(e) }), 6000)
     }
   }
 
@@ -1268,7 +1284,7 @@ export default class IJipuPlugin extends Plugin {
   ): Promise<void> {
     const scale = this.settings.imageScale ?? DEFAULT_IMAGE_SCALE
     if (this.appRpc === null) {
-      new Notice('iJipu：嵌入版通道不可用（请先打开一次嵌入版 iJipu，再保存图片）', 8000)
+      new Notice(t('iJipu：嵌入版通道不可用（请先打开一次嵌入版 iJipu，再保存图片）'), 8000)
       return
     }
     try {
@@ -1277,14 +1293,14 @@ export default class IJipuPlugin extends Plugin {
       const probe = await this.appRpc.request<{ svgs: string[] }>('render.svg', { source, assets: exportAssets }, 4000)
       const ranged = this.resolveRangeBox(source, probe.svgs, pane)
       if (ranged.error !== undefined) {
-        new Notice(`iJipu：保存为 PNG 失败 —— ${ranged.error}`, 8000)
+        new Notice(t('iJipu：保存为 PNG 失败 —— {error}', { error: ranged.error }), 8000)
         return
       }
       const params: Record<string, unknown> = { source, scale, assets: exportAssets }
       if (ranged.box !== null) params.crop = ranged.box
       const res = await this.appRpc.request<{ pngs: string[] }>('render.png', params)
       const saveDir = target?.dir ?? ''
-      const saveBase = target?.base ?? '未命名谱面'
+      const saveBase = target?.base ?? t('未命名谱面')
       const taken = this.takenNamesIn(saveDir)
       const dpi = dpiForScale(scale)
       const made: string[] = []
@@ -1301,10 +1317,10 @@ export default class IJipuPlugin extends Plugin {
         taken.add(fileNameOf(path).toLowerCase())
         made.push(fileNameOf(path))
       }
-      new Notice(`iJipu：已保存 ${made.join('、')}（${scale}×，${dpi} DPI）`)
+      new Notice(t('iJipu：已保存 {names}（{scale}×，{dpi} DPI）', { names: made.join('、'), scale, dpi }))
     } catch (e) {
       // 诚实报错：通道未启用 / 嵌入版没开 / 应用侧渲染失败 —— 原因原样透出 ✓
-      new Notice(`iJipu：保存为 PNG 失败 —— ${e instanceof Error ? e.message : String(e)}`, 8000)
+      new Notice(t('iJipu：保存为 PNG 失败 —— {error}', { error: e instanceof Error ? e.message : String(e) }), 8000)
     }
   }
 
@@ -1324,17 +1340,17 @@ export default class IJipuPlugin extends Plugin {
     // adj965k：与「复制 SVG 文本」同一条引擎出口 ⇒ 同样把宿主解析好的图片资源递进去（否则存出来的 SVG 缺背景）
     const r = this.api.renderSvg(source, undefined, await this.exportAssets(source))
     if (!r.ok) {
-      new Notice(`iJipu：无法渲染 —— ${r.error ?? '未知原因'}`)
+      new Notice(t('iJipu：无法渲染 —— {reason}', { reason: r.error ?? t('未知原因') }))
       return
     }
     const ranged = this.applyExportRange(source, r.svgs, pane)
     if (ranged.error !== undefined) {
-      new Notice(`iJipu：保存为 SVG 失败 —— ${ranged.error}`, 8000)
+      new Notice(t('iJipu：保存为 SVG 失败 —— {error}', { error: ranged.error }), 8000)
       return
     }
     try {
       const saveDir = target?.dir ?? ''
-      const saveBase = target?.base ?? '未命名谱面'
+      const saveBase = target?.base ?? t('未命名谱面')
       const taken = this.takenNamesIn(saveDir)
       const made: string[] = []
       for (const svg of ranged.svgs) {
@@ -1345,9 +1361,9 @@ export default class IJipuPlugin extends Plugin {
         taken.add(fileNameOf(path).toLowerCase())
         made.push(fileNameOf(path))
       }
-      new Notice(`iJipu：已保存 ${made.join('、')}`)
+      new Notice(t('iJipu：已保存 {names}', { names: made.join('、') }))
     } catch (e) {
-      new Notice(`iJipu：保存为 SVG 失败 —— ${e instanceof Error ? e.message : String(e)}`, 6000)
+      new Notice(t('iJipu：保存为 SVG 失败 —— {error}', { error: e instanceof Error ? e.message : String(e) }), 6000)
     }
   }
 
@@ -1375,7 +1391,7 @@ export default class IJipuPlugin extends Plugin {
     if (this.settings.imageScale === scale) return
     this.settings.imageScale = scale
     void this.saveSettings()
-    new Notice(`iJipu：图片分辨率 = ${scale}×（${dpiForScale(scale)} DPI）`)
+    new Notice(t('iJipu：图片分辨率 = {scale}×（{dpi} DPI）', { scale, dpi: dpiForScale(scale) }))
   }
 
   /**
@@ -1384,9 +1400,9 @@ export default class IJipuPlugin extends Plugin {
   async copyScoreSource(source: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(source)
-      new Notice(`iJipu：已复制谱面源码（${source.length} 字符）`)
+      new Notice(t('iJipu：已复制谱面源码（{chars} 字符）', { chars: source.length }))
     } catch (e) {
-      new Notice(`iJipu：复制失败 —— ${e instanceof Error ? e.message : String(e)}`, 6000)
+      new Notice(t('iJipu：复制失败 —— {error}', { error: e instanceof Error ? e.message : String(e) }), 6000)
     }
   }
 
@@ -1399,8 +1415,13 @@ export default class IJipuPlugin extends Plugin {
     if (this.settings.exportRange === range) return
     this.settings.exportRange = range
     void this.saveSettings()
-    const label = range === 'view' ? '跟随视图' : range === 'score' ? '导出谱面（墨迹 + 每边 2px）' : '导出页面（整页 + 留白）'
-    new Notice(`iJipu：导出范围 = ${label}`)
+    const label =
+      range === 'view'
+        ? t('跟随视图')
+        : range === 'score'
+          ? t('导出谱面（墨迹 + 每边 2px）')
+          : t('导出页面（整页 + 留白）')
+    new Notice(t('iJipu：导出范围 = {range}', { range: label }))
   }
 
   /**
@@ -1438,6 +1459,12 @@ export default class IJipuPlugin extends Plugin {
     this.embedKv[key] = value
     // adj1009：嵌入版改了「自动/浅色/深色」⇒ 预览立刻跟着换（仅预览 CSS 类）
     if (key === 'ijipu.themeMode') this.refreshPreviewTheme()
+    /**
+     * adj1333：**语言是插件与嵌入版共用的同一项**。
+     * 嵌入版在它自己的「全局设置 → 语言」里改，走的就是这条 kv 写回 ⇒ 插件界面与设置页
+     * 立刻跟着换；反过来插件设置里改，由 `setUiLocale` 写同一条 kv 再广播给 iframe。
+     */
+    if (key === LOCALE_KEY) this.applyLocaleChange(value)
     this.scheduleEmbedKvSave()
   }
 
@@ -1445,7 +1472,39 @@ export default class IJipuPlugin extends Plugin {
     if (!Object.prototype.hasOwnProperty.call(this.embedKv, key)) return
     delete this.embedKv[key]
     if (key === 'ijipu.themeMode') this.refreshPreviewTheme()
+    if (key === LOCALE_KEY) this.applyLocaleChange(DEFAULT_LOCALE)
     this.scheduleEmbedKvSave()
+  }
+
+  /**
+   * adj1333：语言变化的统一出口（两方向共用）——
+   * 改内存状态、刷新设置页、通知已打开的嵌入版、更新左侧栏提示。
+   *
+   * 为什么广播要放在这里而不是只在 `setUiLocale`：嵌入版自己改语言时也要让
+   * **别的**已打开视图跟着变（同一个 vault 可能开两个 iJipu 页签）。
+   */
+  private applyLocaleChange(value: string): void {
+    initLocale(value)
+    this.settingsRefresh?.()
+    this.syncRibbonLabel()
+    this.bridge?.broadcast('locale', { locale: normalizeLocale(value) })
+  }
+
+  /** 插件设置里的语言下拉：写共用键 → 触发 `applyLocaleChange` → 落盘 */
+  setUiLocale(next: string): void {
+    const target = normalizeLocale(next)
+    if (target === getLocale()) return
+    this.embedKvSet(LOCALE_KEY, target)
+  }
+
+  /** 设置页读当前语言 */
+  getUiLocale(): Locale {
+    return getLocale()
+  }
+
+  /** 左侧栏图标的提示语跟随语言（`addRibbonIcon` 只在首次建元素，所以要手动更新） */
+  private syncRibbonLabel(): void {
+    this.ribbonEl?.setAttribute('aria-label', t('打开爱记谱'))
   }
 
   /**
@@ -1488,7 +1547,7 @@ export default class IJipuPlugin extends Plugin {
   /** 左侧栏图标：按设置开关显隐（Obsidian 的 `addRibbonIcon` 返回元素，直接 detach/append） */
   syncEmbedRibbon(): void {    if (this.embedEnabled) {
       if (!this.ribbonEl) {
-        this.ribbonEl = this.addRibbonIcon('music', '打开爱记谱', () => void this.openIjipuApp())
+        this.ribbonEl = this.addRibbonIcon('music', t('打开爱记谱'), () => void this.openIjipuApp())
         this.ribbonEl.addClass('ijipu-ribbon')
         // 开发/排错用：控制台直接看到服务地址，便于在浏览器里对照排查
         void this.getEmbedUrl().then((u) => {
@@ -1526,7 +1585,7 @@ export default class IJipuPlugin extends Plugin {
     if (embedEditLeavesObsidian(mode)) {
       if (!file) return false // 没指定文件时"默认应用"无从谈起（侧栏图标就是这种情况）
       if (!canOpenWithDefaultApp(this.app)) {
-        new Notice('「默认应用」仅在桌面端可用；已改为在右侧栏打开')
+        new Notice(t('「默认应用」仅在桌面端可用；已改为在右侧栏打开'))
         return this.openEmbedLeaf(file, 'right', sourceLeaf)
       }
       /**
@@ -1823,7 +1882,10 @@ export default class IJipuPlugin extends Plugin {
      */
     if (!this.embedEnabled) {
       this.openSettingsTab('设置')
-      new Notice('「使用嵌入版 iJipu（完整应用）」当前是关闭的 ⇒ 已打开设置里的「设置」页（含音色库入口）。', 6000)
+      new Notice(
+        t('「使用嵌入版 iJipu（完整应用）」当前是关闭的 ⇒ 已打开设置里的「设置」页（含音色库入口）。'),
+        6000,
+      )
       return
     }
     await this.openIjipuFile(null)
@@ -1862,7 +1924,7 @@ export default class IJipuPlugin extends Plugin {
      * 手机端给一句明确提示后返回（而不是让 `setViewState` 指向一个没注册的视图类型）。
      */
     if (!Platform.isDesktopApp) {
-      new Notice('完整编辑器（嵌入版 iJipu）仅桌面端可用；手机端请直接看谱面预览与试听。')
+      new Notice(t('完整编辑器（嵌入版 iJipu）仅桌面端可用；手机端请直接看谱面预览与试听。'))
       return false
     }
     /**
@@ -1874,8 +1936,10 @@ export default class IJipuPlugin extends Plugin {
      */
     if (!this.embedEnabled) {
       new Notice(
-        '「使用嵌入版 iJipu（完整应用）」当前是关闭的 ⇒ 没打开嵌入版。' +
-          '要使用完整编辑器：设置 → iJipu → 嵌入版 → 打开该开关。',
+        t(
+          '「使用嵌入版 iJipu（完整应用）」当前是关闭的 ⇒ 没打开嵌入版。' +
+            '要使用完整编辑器：设置 → iJipu → 嵌入版 → 打开该开关。',
+        ),
         6000,
       )
       return false
@@ -2189,7 +2253,7 @@ export default class IJipuPlugin extends Plugin {
    * 导入后写进插件目录 ⇒ **随文库一起走**（用户口径），应用随后从这个 URL 取用。
    */
   async importSoundfont(id: string): Promise<{ ok: boolean; canceled?: boolean; error?: string }> {
-    if (!this.bankFiles) return { ok: false, error: '插件未就绪' }
+    if (!this.bankFiles) return { ok: false, error: t('插件未就绪') }
     return this.bankFiles.importFromPicker(id)
   }
 
@@ -2427,7 +2491,7 @@ class IJipuBlock extends MarkdownRenderChild {
       const key = `${info.lineStart}:${warn}`
       if (!this.warnedBlockParams.has(key)) {
         this.warnedBlockParams.add(key)
-        new Notice(`iJipu：${warn}`)
+        new Notice(t('iJipu：{message}', { message: warn }))
       }
     }
     const mode = modeOfInfo(fence)
@@ -2443,7 +2507,7 @@ class IJipuBlock extends MarkdownRenderChild {
       const key = `${info.lineStart}:page-ignores-z`
       if (!this.warnedBlockParams.has(key)) {
         this.warnedBlockParams.add(key)
-        new Notice('iJipu：`v=p` 时 `z=` 不生效（整页进视界优先）')
+        new Notice(t('iJipu：`v=p` 时 `z=` 不生效（整页进视界优先）'))
       }
     }
     return mode
@@ -2468,12 +2532,12 @@ class IJipuBlock extends MarkdownRenderChild {
   private async revealSource(): Promise<void> {
     const info = this.sectionInfo()
     if (!info) {
-      new Notice('无法定位这段源码的位置（请回到笔记的编辑视图重试）', 5000)
+      new Notice(t('无法定位这段源码的位置（请回到笔记的编辑视图重试）'), 5000)
       return
     }
     const view = this.markdownViewOfNote()
     if (!view) {
-      new Notice('这份笔记没有打开在任何可编辑的页签里', 5000)
+      new Notice(t('这份笔记没有打开在任何可编辑的页签里'), 5000)
       return
     }
     if (view.getMode() === 'preview') {
@@ -2506,7 +2570,7 @@ class IJipuBlock extends MarkdownRenderChild {
   /** 把新的代码块正文写回笔记 */
   private async writeSource(next: string): Promise<void> {
     const info = this.sectionInfo()
-    if (!info) throw new Error('无法定位代码块位置（请在编辑视图中重试）')
+    if (!info) throw new Error(t('无法定位代码块位置（请在编辑视图中重试）'))
     const app = this.plugin.app
     const body = next.replace(/\n+$/, '')
     const view = app.workspace.getActiveViewOfType(MarkdownView)
@@ -2535,7 +2599,7 @@ class IJipuBlock extends MarkdownRenderChild {
     }
     // ② 阅读模式 / 视图不同步 / 这份笔记不是当前活动视图：整文件事务写（直接落盘，不依赖编辑器）
     const file = app.vault.getAbstractFileByPath(this.sourcePath)
-    if (!(file instanceof TFile)) throw new Error(`找不到文件：${this.sourcePath}`)
+    if (!(file instanceof TFile)) throw new Error(t('找不到文件：{path}', { path: this.sourcePath }))
     await app.vault.process(file, (data) => replaceCodeBlockBody(data, info.lineStart, info.lineEnd, body))
     this.source = body
     this.pane?.refresh()

@@ -48,3 +48,9 @@ scripts/_tmp_*
 # 带版本号的（release-body-<版本>.md）用于补历史 Release，见 docs/RELEASE-NOTES-ARCHIVE.md 的用法
 release-body.md
 release-body-*.md
+
+# adj1333：多语言工具产出的派生物（键清单缓存、冒烟夹具打包目录）
+#   `src/i18n.en.raw/` 是**分片译文源**，要入库（`scripts/i18n-build-en.mjs` 用它重出 `src/i18n.en.ts`）；
+#   `src/i18n.en.ts` 本身也入库（构建直接用，不必在 CI 里跑合并）。
+.i18n-keys.json
+dist/

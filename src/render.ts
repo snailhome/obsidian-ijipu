@@ -17,6 +17,7 @@ import { SpessaSynthBackend, HqCache, getHqLibrary, loadHqBank } from './soundba
 import type { BankFileStore } from './bankFile'
 // adj759（清单 B2）：问题分级/展示行来自引擎（splitParseIssues 在这里既用又转出）
 import { splitParseIssues, type ProblemRow as ParseIssue } from '@ijipu/engine'
+import { t } from './i18n'
 
 /**
  * 谱面设置解析（优先级：默认 < 插件默认设置 < 源内 `# jps-config`）。
@@ -191,7 +192,8 @@ export async function playScore(
   const parsed = parseJps(source)
   // adj394：只有 error 级才阻断试听；warning（如渐强/渐弱写得不够完整）照常播放
   const fatal = parsed.errors.filter((e) => e.severity === 'error')
-  if (fatal.length > 0) throw new Error(`谱面解析失败：${fatal.map((e) => String(e.message ?? e)).join('；')}`)
+  if (fatal.length > 0)
+    throw new Error(t('谱面解析失败：{msg}', { msg: fatal.map((e) => String(e.message ?? e)).join('；') }))
   // buildPlaySequence 需 layout（排版）与 bpm（速度，可由描述头推断）
   const layout = layoutScore(parsed, pageConfig)
   const bpm = inferBpm(parsed)
@@ -201,7 +203,8 @@ export async function playScore(
   try {
     // adj353：失败原因直接抛出，供 Obsidian 界面/控制台可见（不再静默无声）
     await backend.ready()
-    if (!opts?.workletUrl) throw new Error('未找到内置 SpessaSynth worklet（main.js 内联 worklet 失败，请重新构建并更新插件）')
+    if (!opts?.workletUrl)
+      throw new Error(t('未找到内置 SpessaSynth worklet（main.js 内联 worklet 失败，请重新构建并更新插件）'))
     // adj352：SpessaSynth 高保真试听——音源远端下载 + IndexedDB 缓存，worklet 由插件提供
     // adj729：音源取用顺序改为 **插件目录文件 → IndexedDB → 下载**（见 soundbank.ts），
     //         这样"下载/导入过的音源"会以文件形式留在插件目录里、随文库一起同步。

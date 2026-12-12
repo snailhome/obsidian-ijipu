@@ -31,6 +31,7 @@
  * ⇒ 可被 `npm run smoke` 直接 import 逐项断言；真正的渲染（`new Menu()` / 事件绑定）留在 `scorePane.ts`。
  */
 import { dpiForScale } from '@ijipu/engine'
+import { t as t } from './i18n'
 
 /** 工具条上的 5 个槽位（顺序即渲染顺序；`scorePane.ts` 的 `dataset.slot` 必须按此出现） */
 export const SCORE_TOOLBAR_SLOTS = [
@@ -153,11 +154,11 @@ export function buildScoreMenu(ctx: ScoreMenuContext): ScoreMenuSection[] {
   if (ctx.hasWriteSource) {
     display.push({
       id: 'settings',
-      label: '设置',
-      title: '页面设置：按字段精确设值（字体/字号/行距/渲染开关；可保存到谱面或存为插件默认）',
+      label: t('设置'),
+      title: t('页面设置：按字段精确设值（字体/字号/行距/渲染开关；可保存到谱面或存为插件默认）'),
     })
   }
-  if (display.length > 0) sections.push({ title: '显示', items: display })
+  if (display.length > 0) sections.push({ title: t('显示'), items: display })
 
   /**
    * ——【第 1 组】操作（adj912）——
@@ -179,29 +180,34 @@ export function buildScoreMenu(ctx: ScoreMenuContext): ScoreMenuSection[] {
   if (!ctx.isMobile) {
     ops.push({
       id: 'copy-image',
-      label: '复制图片',
-      title: `按「分辨率」组选中的分辨率复制 PNG 图片到剪贴板（当前 ${ctx.imageScale}× ⇒ ${dpiForScale(ctx.imageScale)} DPI）`,
+      label: t('复制图片'),
+      title: t('按「分辨率」组选中的分辨率复制 PNG 图片到剪贴板（当前 {scale}× ⇒ {dpi} DPI）', {
+        scale: ctx.imageScale,
+        dpi: dpiForScale(ctx.imageScale),
+      }),
     })
   }
   ops.push(
-    { id: 'copy-svg', label: '复制 SVG 文本', title: '复制这一份谱的 SVG 源码文本（矢量，可粘进支持 SVG 的编辑器）' },
-    { id: 'copy-source', label: '复制谱面源码', title: '复制 `.jps` 源码文本（发给别人/存档）' },
+    { id: 'copy-svg', label: t('复制 SVG 文本'), title: t('复制这一份谱的 SVG 源码文本（矢量，可粘进支持 SVG 的编辑器）') },
+    { id: 'copy-source', label: t('复制谱面源码'), title: t('复制 `.jps` 源码文本（发给别人/存档）') },
   )
   if (!ctx.isMobile) {
     ops.push({
       id: 'save-png',
-      label: '保存为 PNG',
-      title: `存到谱面同一目录（分辨率按「分辨率」组，当前 ${ctx.imageScale}×）；同名不覆盖，自动加序号`,
+      label: t('保存为 PNG'),
+      title: t('存到谱面同一目录（分辨率按「分辨率」组，当前 {scale}×）；同名不覆盖，自动加序号', {
+        scale: ctx.imageScale,
+      }),
     })
   }
   if (!ctx.isMobile) {
     ops.push({
       id: 'save-svg',
-      label: '保存为 SVG',
-      title: '存到谱面同一目录（矢量 ⇒ 不受分辨率影响）；同名不覆盖，自动加序号',
+      label: t('保存为 SVG'),
+      title: t('存到谱面同一目录（矢量 ⇒ 不受分辨率影响）；同名不覆盖，自动加序号'),
     })
   }
-  sections.push({ title: '操作', items: ops })
+  sections.push({ title: t('操作'), items: ops })
 
   /**
    * ——【第 2 组】分辨率（adj912 用户裁定 ④）——
@@ -216,24 +222,24 @@ export function buildScoreMenu(ctx: ScoreMenuContext): ScoreMenuSection[] {
     {
       id: 'scale-1',
       label: '1×',
-      title: '1× ⇒ 72 DPI（体积最小）；作用于「复制图片」与「保存为 PNG」',
+      title: t('1× ⇒ 72 DPI（体积最小）；作用于「复制图片」与「保存为 PNG」'),
       checked: ctx.imageScale === 1,
     },
     {
       id: 'scale-2',
-      label: '2×（默认）',
-      title: '2× ⇒ 144 DPI（默认，常见文档插图足够清晰）；作用于「复制图片」与「保存为 PNG」',
+      label: t('2×（默认）'),
+      title: t('2× ⇒ 144 DPI（默认，常见文档插图足够清晰）；作用于「复制图片」与「保存为 PNG」'),
       checked: ctx.imageScale === 2,
     },
     {
       id: 'scale-4',
       label: '4×',
-      title: '4× ⇒ 288 DPI（最清晰、体积最大）；作用于「复制图片」与「保存为 PNG」',
+      title: t('4× ⇒ 288 DPI（最清晰、体积最大）；作用于「复制图片」与「保存为 PNG」'),
       checked: ctx.imageScale === 4,
     },
   ]
   if (ops.some((i) => i.id === 'copy-image' || i.id === 'save-png')) {
-    sections.push({ title: '分辨率', items: scale })
+    sections.push({ title: t('分辨率'), items: scale })
   }
 
   /**
@@ -246,49 +252,55 @@ export function buildScoreMenu(ctx: ScoreMenuContext): ScoreMenuSection[] {
    * 对**四个**出口都生效：复制图片 / 保存为 PNG（走 `resolveRangeBox` + `params.crop`）、
    * 复制 SVG 文本 / 保存为 SVG（走 `applyExportRange`）。
    */
-  const rangeView = ctx.paneModeLabel ? `跟随视图（${ctx.paneModeLabel}）` : '跟随视图'
+  const rangeView = ctx.paneModeLabel
+    ? t('跟随视图（{mode}）', { mode: ctx.paneModeLabel })
+    : t('跟随视图')
   const range: ScoreMenuItem[] = [
     {
       id: 'range-view',
       label: rangeView,
-      title: '按当前显示模式决定画布口径：谱面模式 ⇒ 墨迹 + 每边 2px；整页/满宽 ⇒ 整页',
+      title: t('按当前显示模式决定画布口径：谱面模式 ⇒ 墨迹 + 每边 2px；整页/满宽 ⇒ 整页'),
       checked: ctx.range === 'view',
     },
     {
       id: 'range-page',
-      label: '页面（整页 + 留白）',
-      title: '导出/复制**整页**（A4 等）+ 四周留白',
+      label: t('页面（整页 + 留白）'),
+      title: t('导出/复制**整页**（A4 等）+ 四周留白'),
       checked: ctx.range === 'page',
     },
     {
       id: 'range-score',
-      label: '谱面（墨迹 + 每边 2px）',
-      title: '导出/复制**墨迹包围盒 + 每边 2px**（不保留页宽，最小边界）',
+      label: t('谱面（墨迹 + 每边 2px）'),
+      title: t('导出/复制**墨迹包围盒 + 每边 2px**（不保留页宽，最小边界）'),
       checked: ctx.range === 'score',
     },
   ]
-  sections.push({ title: '导出范围', items: range })
+  sections.push({ title: t('导出范围'), items: range })
 
   const source: ScoreMenuItem[] = []
   if (ctx.hasFormat) {
     source.push({
       id: 'format',
-      label: '格式化源码',
-      title: '按应用规范格式化源码（音符/小节线空格、歌词里的 {tp … } 段、描述头属性）',
+      label: t('格式化源码'),
+      title: t('按应用规范格式化源码（音符/小节线空格、歌词里的 {tp … } 段、描述头属性）'),
     })
   }
-  if (source.length > 0) sections.push({ title: '源码', items: source })
+  if (source.length > 0) sections.push({ title: t('源码'), items: source })
 
   const open: ScoreMenuItem[] = []
   // 移动端**不给**「在应用中打开」：嵌入版 iJipu 的视图只在桌面注册（见 embed.ts），
   // 手机上点它只会得到一句"仅桌面端可用" ⇒ 直接不出现，而不是让用户点了才知道。
   if (ctx.hasAppOpen && !ctx.isMobile) {
-    open.push({ id: 'app-open', label: '在应用中打开', title: '用系统默认应用（关联的 iJipu 桌面版）打开这份谱' })
+    open.push({ id: 'app-open', label: t('在应用中打开'), title: t('用系统默认应用（关联的 iJipu 桌面版）打开这份谱') })
   }
   if (ctx.embedTitle) {
-    open.push({ id: 'embed-link', label: '打开谱面文件', title: `在库内打开这份谱：${ctx.embedTitle}` })
+    open.push({
+      id: 'embed-link',
+      label: t('打开谱面文件'),
+      title: t('在库内打开这份谱：{title}', { title: ctx.embedTitle }),
+    })
   }
-  if (open.length > 0) sections.push({ title: '打开', items: open })
+  if (open.length > 0) sections.push({ title: t('打开'), items: open })
 
   return sections
 }

@@ -15,6 +15,7 @@ import type { GmVoice } from '@ijipu/engine'
 // adj760（清单 B3）：音源库**清单**与**取用顺序策略**来自引擎（与应用共用）——插件里不再各存一份
 import { planHqBankLoad } from '@ijipu/engine'
 import type { HqSampleLibrary } from '@ijipu/engine'
+import { t as tt } from './i18n'
 export { HQ_LIBRARIES, getHqLibrary, hqBankFailureText } from '@ijipu/engine'
 export type { HqSampleLibrary, HqBankSource } from '@ijipu/engine'
 import type { BankFileStore } from './bankFile'
@@ -40,7 +41,7 @@ export class HqCache {
         if (!req.result.objectStoreNames.contains('banks')) req.result.createObjectStore('banks')
       }
       req.onsuccess = () => { this.db = req.result; resolve(req.result) }
-      req.onerror = () => reject(req.error ?? new Error('IndexedDB 打开失败'))
+      req.onerror = () => reject(req.error ?? new Error(tt('IndexedDB 打开失败')))
     })
   }
   private get(id: string): Promise<ArrayBuffer | null> {
@@ -68,7 +69,7 @@ export class HqCache {
       const tx = db.transaction('banks', 'readwrite')
       tx.objectStore('banks').put(ab, id)
       tx.oncomplete = () => resolve()
-      tx.onerror = () => reject(tx.error ?? new Error('IndexedDB 写入失败'))
+      tx.onerror = () => reject(tx.error ?? new Error(tt('IndexedDB 写入失败')))
     })
   }
   async remove(id: string): Promise<void> {
@@ -77,7 +78,7 @@ export class HqCache {
       const tx = db.transaction('banks', 'readwrite')
       tx.objectStore('banks').delete(id)
       tx.oncomplete = () => resolve()
-      tx.onerror = () => reject(tx.error ?? new Error('IndexedDB 写入失败'))
+      tx.onerror = () => reject(tx.error ?? new Error(tt('IndexedDB 写入失败')))
     })
   }
 }
@@ -117,7 +118,7 @@ export async function prefetchHqLibraryProgress(
    * 原因：`requestUrl` 绕不过"命令式请求"，冒烟与手机端离线都靠 `fetch` 打桩；adj773 已为此回退过一次。
    */
   const res = await fetch(lib.source)
-  if (!res.ok) throw new Error(`音源「${lib.name}」下载失败: HTTP ${res.status}`)
+  if (!res.ok) throw new Error(tt('音源「{name}」下载失败: HTTP {status}', { name: lib.name, status: res.status }))
   const bank = await res.arrayBuffer()
   await cache.save(lib.id, bank)
   if (files) {
@@ -125,7 +126,7 @@ export async function prefetchHqLibraryProgress(
       await files.write(lib.id, bank)
     } catch (e) {
       // 落盘失败要说出来：用户以为"已经随文库走了"，实际没有
-      console.warn('[iJipu] 音源写入插件目录失败：', e)
+      console.warn(tt('[iJipu] 音源写入插件目录失败：'), e)
     }
   }
   onProgress?.(1)
@@ -163,14 +164,14 @@ export async function loadHqBank(
   }
   // adj1332：与上面同理，仍用 `fetch`（音色库下载是 AGENTS 里的已知豁免）
   const res = await fetch(lib.source)
-  if (!res.ok) throw new Error(`音源「${lib.name}」加载失败: HTTP ${res.status}`)
+  if (!res.ok) throw new Error(tt('音源「{name}」加载失败: HTTP {status}', { name: lib.name, status: res.status }))
   const bank = await res.arrayBuffer()
   await cache.save(lib.id, bank)
   if (files) {
     try {
       await files.write(lib.id, bank)
     } catch (e) {
-      console.warn('[iJipu] 音源写入插件目录失败：', e)
+      console.warn(tt('[iJipu] 音源写入插件目录失败：'), e)
     }
   }
   return bank
@@ -201,7 +202,7 @@ export class SpessaSynthBackend {
   private timers = new Set<number>()
 
   async ready(): Promise<void> {
-    if (!(await this.ensureCtx())) throw new Error('AudioContext 不可用')
+    if (!(await this.ensureCtx())) throw new Error(tt('AudioContext 不可用'))
   }
   setVoice(program: number | null): void { this.voiceOverride = program }
   private async ensureCtx(): Promise<AudioContext | null> {
@@ -215,7 +216,7 @@ export class SpessaSynthBackend {
     this.state = 'loading'
     try {
       const ctx = await this.ensureCtx()
-      if (!ctx) throw new Error('AudioContext 不可用')
+      if (!ctx) throw new Error(tt('AudioContext 不可用'))
       // adj354：spessasynth_lib 用静态 import（避免构建拆出 dist-*.js chunk——Obsidian 插件目录只有 main.js，
       // 缺失 chunk 导致 Cannot find module；静态导入随 main.js 单文件内联）
       if (!this.synth) {

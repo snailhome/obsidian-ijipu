@@ -29,6 +29,8 @@ import { DEFAULT_EMBED_OPEN_MODE, DEFAULT_EXPORT_RANGE, DEFAULT_IMAGE_SCALE, typ
 // adj730：微信赞赏码（与应用「关于」页同一张图；构建期内联成 data URI，不联网）
 import donateQrPng from '../vendor/icons/good.png'
 import type IJipuPlugin from './main'
+import { LOCALES, t } from './i18n'
+import { t as tt } from './i18n'
 
 // adj734（用户要求）：赞赏码只**内联显示**在设置页里（扫码即可），
 // 不再给「在浏览器打开」外链 —— 所以这里也不需要 `DONATE_URL` 常量了。
@@ -115,7 +117,7 @@ export class IJipuSettingTab extends PluginSettingTab {
       else this.renderEmbed(panel)
     }
     for (const id of visibleTabs) {
-      const btn = tabsEl.createEl('button', { cls: 'ijipu-settings-tab', text: id })
+      const btn = tabsEl.createEl('button', { cls: 'ijipu-settings-tab', text: t(id) })
       btn.setAttr('type', 'button')
       btn.onclick = () => {
         this.activeTab = id
@@ -160,11 +162,11 @@ export class IJipuSettingTab extends PluginSettingTab {
     const brand = containerEl.createDiv({ cls: 'ijipu-settings-brand' })
     brand.createEl('img', {
       cls: 'ijipu-settings-logo',
-      attr: { src: jianpuLogoPng, alt: '爱记谱 iJipu Logo' },
+      attr: { src: jianpuLogoPng, alt: tt('爱记谱 iJipu Logo') },
     })
     const text = brand.createDiv({ cls: 'ijipu-settings-brand-text' })
-    text.createDiv({ cls: 'ijipu-settings-brand-title', text: '爱记谱（iJipu）' })
-    text.createDiv({ cls: 'ijipu-settings-brand-tagline', text: '码即成，谱自现' })
+    text.createDiv({ cls: 'ijipu-settings-brand-title', text: tt('爱记谱（iJipu）') })
+    text.createDiv({ cls: 'ijipu-settings-brand-tagline', text: tt('码即成，谱自现') })
   }
 
   /**
@@ -175,6 +177,21 @@ export class IJipuSettingTab extends PluginSettingTab {
    */
   private renderSettings(host: HTMLElement): void {
     /**
+     * adj1333（用户 2026-12-12 要求）：**界面语言**——放在「设置」页最上面。
+     *
+     * 它写的是与嵌入版**共用的** `ijipu.locale`（`data.json` 的 `embedKv`），所以：
+     * 在这里改 = 嵌入版「全局设置 → 语言」也变了；在嵌入版里改 = 这里跟着变。
+     * 不是两份设置、也不需要同步逻辑。
+     */
+    new Setting(host)
+      .setName(t('语言'))
+      .setDesc(t('界面语言；与嵌入版 iJipu 的全局设置是同一项。'))
+      .addDropdown((dd) => {
+        for (const l of LOCALES) dd.addOption(l.id, l.label)
+        dd.setValue(this.plugin.getUiLocale())
+        dd.onChange((value) => this.plugin.setUiLocale(value))
+      })
+    /**
      * adj1331（用户 2026-12-11：「重新梳理核查一下设置里的内容，勘误补缺」「**嵌入版 iJipu** 这类直显的也一并处理」）：
      *
      * 本页几项都是**本机偏好**（L1），只影响插件里的预览 / 导出，**不写进谱面**；谱面排版仍在谱面里改。
@@ -182,8 +199,10 @@ export class IJipuSettingTab extends PluginSettingTab {
      */
     const intro = host.createDiv({ cls: 'ijipu-settings-note' })
     intro.setText(
-      '这一页是插件自己的偏好：只影响本插件里的谱面预览与导出，不会写进 .jps 源码；' +
-        '谱面排版请到嵌入版的顶栏「菜单 → 谱面设置…」里改（会写进谱面，跟着谱走）。',
+      t(
+        '这一页是插件自己的偏好：只影响本插件里的谱面预览与导出，不会写进 .jps 源码；' +
+          '谱面排版请到嵌入版的顶栏「菜单 → 谱面设置…」里改（会写进谱面，跟着谱走）。',
+      ),
     )
     /**
      * adj1327（用户 2026-12-11 要求）：**诊断信息默认不显示**。
@@ -193,10 +212,12 @@ export class IJipuSettingTab extends PluginSettingTab {
      * 开关属 **L1 界面偏好**，只存 `data.json`（`showDiagnostics`），不写进谱面。
      */
     new Setting(host)
-      .setName('显示诊断信息')
+      .setName(tt('显示诊断信息'))
       .setDesc(
-        '默认关闭。打开后设置里会出现「诊断」页签，里面有构建/版本信息与嵌入版本地服务的最近错误；' +
-          '反馈问题时打开、直接把诊断块复制给我即可。平时关着，免得调试信息干扰正常设置。',
+        tt(
+          '默认关闭。打开后设置里会出现「诊断」页签，里面有构建/版本信息与嵌入版本地服务的最近错误；' +
+            '反馈问题时打开、直接把诊断块复制给我即可。平时关着，免得调试信息干扰正常设置。',
+        ),
       )
       .addToggle((toggle) => {
         toggle.setValue(this.plugin.settings.showDiagnostics === true)
@@ -221,17 +242,19 @@ export class IJipuSettingTab extends PluginSettingTab {
      * 量不到时命令会**明确报错并说明原因**（不猜、也不静默退回整页 ✗）。
      */
     new Setting(host)
-      .setName('导出范围（导出 / 复制时的画布口径）')
+      .setName(tt('导出范围（导出 / 复制时的画布口径）'))
       .setDesc(
-        '「跟随视图」（默认）= 与当前显示模式一致：谱面模式按谱面、整页/满宽按整页；' +
-          '「导出页面」= 整页 + 四周留白；「导出谱面」= 墨迹包围盒 + 每边 2px（不保留页宽）。\n' +
-          '与预览工具条「⋯ 更多 → 导出范围」是同一个值。选「导出谱面」时，需要先在预览里显示过这份谱' +
-          '（面板会实测墨迹盒）；量不到时会明确报错，不会猜一个尺寸。',
+        tt(
+          '「跟随视图」（默认）= 与当前显示模式一致：谱面模式按谱面、整页/满宽按整页；' +
+            '「导出页面」= 整页 + 四周留白；「导出谱面」= 墨迹包围盒 + 每边 2px（不保留页宽）。\n' +
+            '与预览工具条「⋯ 更多 → 导出范围」是同一个值。选「导出谱面」时，需要先在预览里显示过这份谱' +
+            '（面板会实测墨迹盒）；量不到时会明确报错，不会猜一个尺寸。',
+        ),
       )
       .addDropdown((dd) => {
-        dd.addOption('view', '跟随视图（与当前显示模式一致，默认）')
-        dd.addOption('page', '导出页面（整页 + 留白）')
-        dd.addOption('score', '导出谱面（墨迹 + 每边 2px）')
+        dd.addOption('view', tt('跟随视图（与当前显示模式一致，默认）'))
+        dd.addOption('page', tt('导出页面（整页 + 留白）'))
+        dd.addOption('score', tt('导出谱面（墨迹 + 每边 2px）'))
         dd.setValue(this.plugin.settings.exportRange ?? DEFAULT_EXPORT_RANGE)
         dd.onChange((v) => {
           this.plugin.settings.exportRange = v === 'view' ? 'view' : v === 'score' ? 'score' : 'page'
@@ -246,17 +269,19 @@ export class IJipuSettingTab extends PluginSettingTab {
      * （「复制 SVG 文本」「保存为 SVG」不看这个值）。默认 2×（= 144 DPI），缺省值只在 `types.ts` 定义一处。
      */
     new Setting(host)
-      .setName('图片分辨率（复制图片 / 保存为 PNG）')
+      .setName(tt('图片分辨率（复制图片 / 保存为 PNG）'))
       .setDesc(
-        '1× = 72 DPI（体积最小，只够屏幕看）；2× = 144 DPI（默认，常见文档插图足够清晰）；' +
-          '4× = 288 DPI（最清晰、体积最大）。\n' +
-          '与预览工具条「⋯ 更多 → 分辨率」是同一个值。只作用于位图出口（「复制图片」「保存为 PNG」）；' +
-          '「复制 SVG 文本」「保存为 SVG」是矢量，不受分辨率影响。',
+        tt(
+          '1× = 72 DPI（体积最小，只够屏幕看）；2× = 144 DPI（默认，常见文档插图足够清晰）；' +
+            '4× = 288 DPI（最清晰、体积最大）。\n' +
+            '与预览工具条「⋯ 更多 → 分辨率」是同一个值。只作用于位图出口（「复制图片」「保存为 PNG」）；' +
+            '「复制 SVG 文本」「保存为 SVG」是矢量，不受分辨率影响。',
+        ),
       )
       .addDropdown((dd) => {
-        dd.addOption('1', '1×（72 DPI）')
-        dd.addOption('2', '2×（144 DPI，默认）')
-        dd.addOption('4', '4×（288 DPI）')
+        dd.addOption('1', tt('1×（72 DPI）'))
+        dd.addOption('2', tt('2×（144 DPI，默认）'))
+        dd.addOption('4', tt('4×（288 DPI）'))
         dd.setValue(String(this.plugin.settings.imageScale ?? DEFAULT_IMAGE_SCALE))
         dd.onChange((v) => {
           this.plugin.settings.imageScale = v === '1' ? 1 : v === '4' ? 4 : 2
@@ -284,22 +309,24 @@ export class IJipuSettingTab extends PluginSettingTab {
     const lib = HQ_LIBRARIES[0]
     const libId = lib?.id ?? 'generaluser_gs'
     const libMb = Math.round((lib?.sizeBytes ?? 0) / 1000 / 1000)
-    const bankHint =
-      `试听优先用插件目录里的文件：${bankDirHint}\n` +
-      '（顺序：插件目录文件 → 本机缓存 → 联网下载；想完全离线就先把文件导入进来。）\n\n'
+    const bankHint = t(
+      '试听优先用插件目录里的文件：{dir}\n' +
+        '（顺序：插件目录文件 → 本机缓存 → 联网下载；想完全离线就先把文件导入进来。）\n\n',
+      { dir: bankDirHint },
+    )
     const bank = new Setting(host)
-      .setName('音色库（高保真试听的音源）')
-      .setDesc(`${bankHint}当前：正在读取…`)
+      .setName(tt('音色库（高保真试听的音源）'))
+      .setDesc(t('{hint}当前：正在读取…', { hint: bankHint }))
       .addButton((b) =>
-        b.setButtonText('导入 .sf2…').onClick(() => {
+        b.setButtonText(tt('导入 .sf2…')).onClick(() => {
           void (async () => {
             const r = await this.plugin.importSoundfont(libId)
             new Notice(
               r.ok
-                ? '已导入音色库文件（试听将直接用它，不再联网）'
+                ? t('已导入音色库文件（试听将直接用它，不再联网）')
                 : r.canceled
-                  ? '已取消导入'
-                  : `导入失败：${r.error ?? '未知原因'}`,
+                  ? t('已取消导入')
+                  : t('导入失败：{error}', { error: r.error ?? t('未知原因') }),
               4000,
             )
             // adj724b（社区审核 1.13+）：重画设置页用 `update()`，它是声明式设置的正规刷新入口
@@ -310,12 +337,18 @@ export class IJipuSettingTab extends PluginSettingTab {
     void (async () => {
       const ab = await this.plugin.readSoundfont(libId)
       const now = ab
-        ? `已就位（${(ab.byteLength / 1024 / 1024).toFixed(1)} MB，${this.plugin.soundfontPath(libId)}）`
-        : `未导入（首次试听会联网下载约 ${libMb} MB）`
+        ? t('已就位（{size} MB，{path}）', {
+            size: (ab.byteLength / 1024 / 1024).toFixed(1),
+            path: this.plugin.soundfontPath(libId),
+          })
+        : t('未导入（首次试听会联网下载约 {mb} MB）', { mb: libMb })
       bank.setDesc(
-        `${bankHint}当前：\n${lib?.name ?? '默认音源'}：${now}\n\n` +
-          '本插件试听固定用这一份；Fluid R3 等其它音源只在嵌入版里可选' +
-          '（嵌入版顶栏「菜单 → 全局设置…」→ 顶部「音色库」页签），不影响这里的试听。',
+        t(
+          '{hint}当前：\n{name}：{now}\n\n' +
+            '本插件试听固定用这一份；Fluid R3 等其它音源只在嵌入版里可选' +
+            '（嵌入版顶栏「菜单 → 全局设置…」→ 顶部「音色库」页签），不影响这里的试听。',
+          { hint: bankHint, name: lib?.name ?? t('默认音源'), now },
+        ),
       )
     })()
   }
@@ -341,27 +374,30 @@ export class IJipuSettingTab extends PluginSettingTab {
      * 安全不变：默认关闭；打开后仍受**来源校验 + 方法白名单 + 参数校验**约束（闸门 `adj808`/`adj810`）。
      */
     new Setting(host)
-      .setName('嵌入版通道（导出图片 / MIDI 需要）')
+      .setName(tt('嵌入版通道（导出图片 / MIDI 需要）'))
       .setDesc(
-        '打开后，插件与嵌入版 iJipu（应用）才能互相请对方做事：\n' +
-          '· 插件 → 应用：导出 PNG 图片、导出 MIDI、复制为图片（渲染要用应用里的画布、合成要用音色库）；\n' +
-          '· 应用 → 插件：能力探测与渲染（目前仅供开发与将来使用，日常用不到）。\n' +
-          '默认关闭（安全优先）：这条通道能让页面里的代码驱动插件。打开后仍只认本插件自己打开的嵌入版窗口，' +
-          '且方法在白名单内、参数逐项校验。\n' +
-          '本开关会记住（存在插件设置里）；关掉它不影响导出 SVG、复制 SVG 文本（那两条走插件自己的引擎）。',
+        tt(
+          '打开后，插件与嵌入版 iJipu（应用）才能互相请对方做事：\n' +
+            '· 插件 → 应用：导出 PNG 图片、导出 MIDI、复制为图片（渲染要用应用里的画布、合成要用音色库）；\n' +
+            '· 应用 → 插件：能力探测与渲染（目前仅供开发与将来使用，日常用不到）。\n' +
+            '默认关闭（安全优先）：这条通道能让页面里的代码驱动插件。打开后仍只认本插件自己打开的嵌入版窗口，' +
+            '且方法在白名单内、参数逐项校验。\n' +
+            '本开关会记住（存在插件设置里）；关掉它不影响导出 SVG、复制 SVG 文本（那两条走插件自己的引擎）。',
+        ),
       )
       .addToggle((t) =>
         t.setValue(this.plugin.allowExternalApi).onChange((v) => {
           this.plugin.allowExternalApi = v
-          new Notice(v ? 'iJipu：嵌入版通道已开启（导出图片 / MIDI 可用）' : 'iJipu：嵌入版通道已关闭')
+          new Notice(v ? tt('iJipu：嵌入版通道已开启（导出图片 / MIDI 可用）') : tt('iJipu：嵌入版通道已关闭'))
         }),
       )
 
     new Setting(host)
-      .setName('使用嵌入版 iJipu（完整应用）')
+      .setName(tt('使用嵌入版 iJipu（完整应用）'))
       .setDesc(
-        '打开后：左侧栏出现「爱记谱」图标，点开就是一个完整的 iJipu 编辑器（编辑、排版、试听、导出都在），' +
-          '并以当前 Obsidian 文库为工作区——不需要再选文件夹，也不需要文件系统授权。' +
+        tt(
+          '打开后：左侧栏出现「爱记谱」图标，点开就是一个完整的 iJipu 编辑器（编辑、排版、试听、导出都在），' +
+            '并以当前 Obsidian 文库为工作区——不需要再选文件夹，也不需要文件系统授权。' +
           /**
            * adj773/adj775 立的口径是「点 `.jps` 先给预览、点「编辑」才进这个完整编辑器」⇒ 文案照此写。
            *
@@ -372,8 +408,9 @@ export class IJipuSettingTab extends PluginSettingTab {
            * 那个结果（adj775 当时加这条断言，防的就是这个）。
            */
           '桌面端点库里打开 .jps 会直接进这个完整编辑器（按下面「打开 .jps 的方式」分派）；\n' +
-          '手机端仍是先给谱面预览，要用完整编辑器就点预览工具条最右的「编辑」。\n' +
-          '（笔记里嵌入的 ![[xx.jps]] 两端都仍是轻量预览。）',
+            '手机端仍是先给谱面预览，要用完整编辑器就点预览工具条最右的「编辑」。\n' +
+            '（笔记里嵌入的 ![[xx.jps]] 两端都仍是轻量预览。）',
+        ),
       )
       .addToggle((tg) => {
         tg.setValue(this.plugin.settings.embedIjuipu !== false)
@@ -388,13 +425,15 @@ export class IJipuSettingTab extends PluginSettingTab {
       })
 
     new Setting(host)
-      .setName('工作区子目录')
+      .setName(tt('工作区子目录'))
       .setDesc(
-        '留空 = 进入文库根；填了则打开时直接进到该子目录（例：乐谱）——' +
-          '之后仍可在应用里自由切换目录（这里只是起点，不会把你锁在子目录里）。改动在下次打开时生效。',
+        tt(
+          '留空 = 进入文库根；填了则打开时直接进到该子目录（例：乐谱）——' +
+            '之后仍可在应用里自由切换目录（这里只是起点，不会把你锁在子目录里）。改动在下次打开时生效。',
+        ),
       )
       .addText((tx) => {
-        tx.setPlaceholder('（留空 = 文库根）')
+        tx.setPlaceholder(tt('（留空 = 文库根）'))
         tx.setValue(this.plugin.settings.embedRoot ?? '')
         tx.onChange((v) => {
           this.plugin.settings.embedRoot = v.trim()
@@ -409,17 +448,19 @@ export class IJipuSettingTab extends PluginSettingTab {
       })
 
     new Setting(host)
-      .setName('打开 .jps 的方式')
+      .setName(tt('打开 .jps 的方式'))
       .setDesc(
-        '在库里打开 .jps（或点预览里的「编辑」）时用哪种方式打开。' +
-          '「右侧栏」不抢主编辑区，适合边看谱边写笔记；「当前页签」会替换掉当前页签的内容；' +
-          '「默认应用」交给系统里关联 .jps 的程序（仅桌面端；手机端选它会自动改在右侧栏打开）。',
+        tt(
+          '在库里打开 .jps（或点预览里的「编辑」）时用哪种方式打开。' +
+            '「右侧栏」不抢主编辑区，适合边看谱边写笔记；「当前页签」会替换掉当前页签的内容；' +
+            '「默认应用」交给系统里关联 .jps 的程序（仅桌面端；手机端选它会自动改在右侧栏打开）。',
+        ),
       )
       .addDropdown((dd) => {
-        dd.addOption('right', '右侧栏（默认）')
-        dd.addOption('tab', '新的页签')
-        dd.addOption('current', '当前页签')
-        dd.addOption('defaultApp', '默认应用（仅桌面端）')
+        dd.addOption('right', tt('右侧栏（默认）'))
+        dd.addOption('tab', tt('新的页签'))
+        dd.addOption('current', tt('当前页签'))
+        dd.addOption('defaultApp', tt('默认应用（仅桌面端）'))
         dd.setValue(this.plugin.settings.embedOpenMode ?? DEFAULT_EMBED_OPEN_MODE)
         dd.onChange((v) => {
           this.plugin.settings.embedOpenMode = v as EmbedOpenMode
@@ -428,8 +469,8 @@ export class IJipuSettingTab extends PluginSettingTab {
       })
 
     new Setting(host)
-      .setName('跟随 Obsidian 主题')
-      .setDesc('让嵌入版 iJipu 的深浅色跟随 Obsidian（默认开）。')
+      .setName(tt('跟随 Obsidian 主题'))
+      .setDesc(tt('让嵌入版 iJipu 的深浅色跟随 Obsidian（默认开）。'))
       .addToggle((tg) => {
         tg.setValue(this.plugin.settings.embedFollowTheme !== false)
         tg.onChange((v) => {
@@ -445,10 +486,12 @@ export class IJipuSettingTab extends PluginSettingTab {
      * 导出/复制仍走引擎产物与导出设置，**不受这里影响**。
      */
     new Setting(host)
-      .setName('预览跟随嵌入版主题')
+      .setName(tt('预览跟随嵌入版主题'))
       .setDesc(
-        '.jps 文件与 jps 代码块的预览背景、墨色，跟随嵌入版 iJipu 的「自动 / 浅色 / 深色」设置。' +
-          '仅预览：导出、复制仍按引擎产物与导出设置，不受影响。',
+        tt(
+          '.jps 文件与 jps 代码块的预览背景、墨色，跟随嵌入版 iJipu 的「自动 / 浅色 / 深色」设置。' +
+            '仅预览：导出、复制仍按引擎产物与导出设置，不受影响。',
+        ),
       )
       .addToggle((tg) => {
         tg.setValue(this.plugin.settings.previewFollowEmbedTheme !== false)
@@ -460,20 +503,24 @@ export class IJipuSettingTab extends PluginSettingTab {
 
     const tip = host.createDiv({ cls: 'ijipu-settings-note' })
     tip.setText(
-      '说明：嵌入版是把整个 iJipu 网页随插件一起分发（不访问网络），文件读写都通过 Obsidian 的文库接口完成；' +
-        '试听首次会按需下载音源并缓存在本地。谱面排版在嵌入版的顶栏「菜单 → 谱面设置…」里改；' +
-        '音色库既能在本插件设置的「设置」页签导入，也能在嵌入版里改（两处指向同一份文件）。',
+      tt(
+        '说明：嵌入版是把整个 iJipu 网页随插件一起分发（不访问网络），文件读写都通过 Obsidian 的文库接口完成；' +
+          '试听首次会按需下载音源并缓存在本地。谱面排版在嵌入版的顶栏「菜单 → 谱面设置…」里改；' +
+          '音色库既能在本插件设置的「设置」页签导入，也能在嵌入版里改（两处指向同一份文件）。',
+      ),
     )
   }
 
   /** 「说明」页签：只放说明与关于/品牌/作者信息（adj1328：设置项已移到「设置」页） */
   private renderAbout(host: HTMLElement): void {
     new Setting(host)
-      .setName('设置优先级（谱面源码最高）')
+      .setName(tt('设置优先级（谱面源码最高）'))
       .setDesc(
-        '① 引擎默认 → ② 谱面源码里的 # jps-config 行（这份谱自带、跟谱走、优先级最高）。\n' +
-          '在嵌入版的顶栏「菜单 → 谱面设置…」里改排版时，应用会把差异写回 ② —— 所以每一份谱都是自包含的：' +
-          '把源码复制给别人，看到的排版与你一致。',
+        tt(
+          '① 引擎默认 → ② 谱面源码里的 # jps-config 行（这份谱自带、跟谱走、优先级最高）。\n' +
+            '在嵌入版的顶栏「菜单 → 谱面设置…」里改排版时，应用会把差异写回 ② —— 所以每一份谱都是自包含的：' +
+            '把源码复制给别人，看到的排版与你一致。',
+        ),
       )
 
     /**
@@ -498,34 +545,36 @@ export class IJipuSettingTab extends PluginSettingTab {
      * 且**自动复制**到剪贴板。用户点一次、粘贴一次即可定位（不必逐项截图、不必来回操作）。
      */
     new Setting(host)
-      .setName('生成完整诊断报告（推荐）')
+      .setName(tt('生成完整诊断报告（推荐）'))
       .setDesc(
-        '一次取样：环境（版本/平台/视口）＋滚动链路（谁可滚、谁在裁剪、沿途 overflow/touch-action）\n' +
-          '＋工具条实物（在 DOM 哪里、是否显示、坐标、内联样式）＋面板布局＋最近交互记录。\n' +
-          '点下面按钮即自动复制到剪贴板，直接粘贴反馈即可。',
+        tt(
+          '一次取样：环境（版本/平台/视口）＋滚动链路（谁可滚、谁在裁剪、沿途 overflow/touch-action）\n' +
+            '＋工具条实物（在 DOM 哪里、是否显示、坐标、内联样式）＋面板布局＋最近交互记录。\n' +
+            '点下面按钮即自动复制到剪贴板，直接粘贴反馈即可。',
+        ),
       )
       .addButton((btn) =>
         btn
-          .setButtonText('生成并复制')
+          .setButtonText(tt('生成并复制'))
           .setCta()
           .onClick(() => {
             const text = this.plugin.buildDiagnosticsReport()
             void navigator.clipboard?.writeText(text).then(
-              () => new Notice(`已复制完整诊断报告（${text.length} 字符），直接粘贴即可`, 4000),
-              () => new Notice('复制失败：请再点一次，或手动选中下方文本复制', 6000),
+              () => new Notice(t('已复制完整诊断报告（{n} 字符），直接粘贴即可', { n: text.length }), 4000),
+              () => new Notice(t('复制失败：请再点一次，或手动选中下方文本复制'), 6000),
             )
           }),
       )
 
     new Setting(host)
-      .setName('一键复制全部诊断')
-      .setDesc('把「构建信息 + 下面所有诊断块」合成一段复制到剪贴板，直接粘贴反馈即可。')
+      .setName(tt('一键复制全部诊断'))
+      .setDesc(tt('把「构建信息 + 下面所有诊断块」合成一段复制到剪贴板，直接粘贴反馈即可。'))
       .addButton((btn) =>
-        btn.setButtonText('复制全部').onClick(() => {
+        btn.setButtonText(tt('复制全部')).onClick(() => {
           const text = this.diagnosticsText()
           void navigator.clipboard?.writeText(text).then(
-            () => new Notice(`已复制全部诊断（${text.length} 字符）`),
-            () => new Notice('复制失败（可逐块点击复制）'),
+            () => new Notice(t('已复制全部诊断（{n} 字符）', { n: text.length })),
+            () => new Notice(t('复制失败（可逐块点击复制）')),
           )
         }),
       )
@@ -533,11 +582,13 @@ export class IJipuSettingTab extends PluginSettingTab {
     /** 构建信息放在最前 —— 我诊断问题时第一眼就要它（adj1327：从品牌头搬来，诊断页默认不显示） */
     this.diagBlock(
       host,
-      '构建信息',
+      t('构建信息'),
       // adj1332（用户拍板）：**彻底去掉提交/日期** —— 无 .git 重建时那串是占位值，
       // 既不真实也破坏产物一致性；只留确定性的版本号（别人重载后就能核对）
-      `插件版本 v${this.plugin.manifest.version}\n` +
-        `嵌入版 iJipu：v${WEBAPP_META.appVersion}`,
+      t('插件版本 v{plugin}\n嵌入版 iJipu：v{embed}', {
+        plugin: this.plugin.manifest.version,
+        embed: WEBAPP_META.appVersion,
+      }),
     )
     /**
      * adj1327（用户 2026-12-11 要求）：「之前调试过程中添加的单问题诊断的信息可以清理，
@@ -550,18 +601,24 @@ export class IJipuSettingTab extends PluginSettingTab {
      */
     this.diagBlock(
       host,
-      '嵌入版本地服务（诊断信息，无需操作）',
-      '嵌入版（工具条的「编辑」用它）依赖插件的本机 HTTP 服务。这里记最近一次启动失败的原因。\n' +
-        `最近一次：${this.plugin.lastEmbedError ?? '（无错误）'}\n` +
-        '若显示失败：点一次「编辑」会在页签里给出「重试」按钮；仍不行可重载 Obsidian 释放端口后再试。',
+      t('嵌入版本地服务（诊断信息，无需操作）'),
+      t(
+        '嵌入版（工具条的「编辑」用它）依赖插件的本机 HTTP 服务。这里记最近一次启动失败的原因。\n' +
+          '最近一次：{error}\n' +
+          '若显示失败：点一次「编辑」会在页签里给出「重试」按钮；仍不行可重载 Obsidian 释放端口后再试。',
+        { error: this.plugin.lastEmbedError ?? t('（无错误）') },
+      ),
     )
 
     this.diagBlock(
       host,
-      '最近运行记录（诊断信息，无需操作）',
-      'adj1332：原来打到控制台（console）的打开方式/页签还原记录，改为记在本机内存里，' +
-        '方便对照排查；只保留最近 20 条，重载 Obsidian 即清空。\n\n' +
-        (this.plugin.getDebugNotes().join('\n') || '（暂无）'),
+      t('最近运行记录（诊断信息，无需操作）'),
+      t(
+        'adj1332：原来打到控制台（console）的打开方式/页签还原记录，改为记在本机内存里，' +
+          '方便对照排查；只保留最近 20 条，重载 Obsidian 即清空。\n\n' +
+          '{notes}',
+        { notes: this.plugin.getDebugNotes().join('\n') || t('（暂无）') },
+      ),
     )
   }
 
@@ -577,14 +634,14 @@ export class IJipuSettingTab extends PluginSettingTab {
     const box = setting.descEl.createDiv({ cls: 'ijipu-diag-box' })
     box.setAttr('role', 'button')
     box.setAttr('tabindex', '0')
-    box.setAttr('title', '点击复制（标题 + 内容）')
+    box.setAttr('title', t('点击复制（标题 + 内容）'))
     box.createDiv({ cls: 'ijipu-diag-body', text: body })
-    box.createDiv({ cls: 'ijipu-diag-hint', text: '点击此处复制（标题 + 内容），可直接粘贴反馈' })
+    box.createDiv({ cls: 'ijipu-diag-hint', text: tt('点击此处复制（标题 + 内容），可直接粘贴反馈') })
     const copy = (): void => {
       const text = `【${title}】\n${body}`
       void navigator.clipboard?.writeText(text).then(
-        () => new Notice(`已复制诊断：${title}`),
-        () => new Notice('复制失败（可手动选中文本复制）'),
+        () => new Notice(t('已复制诊断：{title}', { title })),
+        () => new Notice(t('复制失败（可手动选中文本复制）')),
       )
     }
     box.addEventListener('click', copy)
@@ -603,13 +660,15 @@ export class IJipuSettingTab extends PluginSettingTab {
      */
     const blocks: Array<[string, string]> = [
       [
-        '构建信息',
+        t('构建信息'),
         // adj1332（用户拍板）：彻底去掉提交/日期（无 .git 重建时是占位值，且破坏产物一致性）
-        `插件版本 v${this.plugin.manifest.version}\n` +
-          `嵌入版 iJipu：v${WEBAPP_META.appVersion}`,
+        t('插件版本 v{plugin}\n嵌入版 iJipu：v{embed}', {
+          plugin: this.plugin.manifest.version,
+          embed: WEBAPP_META.appVersion,
+        }),
       ],
-      ['嵌入版本地服务（诊断信息，无需操作）', this.plugin.lastEmbedError ?? '（无错误）'],
-      ['最近运行记录（只在本机内存，重载即清）', this.plugin.getDebugNotes().join('\n') || '（暂无）'],
+      [t('嵌入版本地服务（诊断信息，无需操作）'), this.plugin.lastEmbedError ?? t('（无错误）')],
+      [t('最近运行记录（只在本机内存，重载即清）'), this.plugin.getDebugNotes().join('\n') || t('（暂无）')],
     ]
     return blocks.map(([t, b]) => `【${t}】\n${b}`).join('\n\n')
   }
@@ -637,27 +696,29 @@ export class IJipuSettingTab extends PluginSettingTab {
      * 它们要求用户先理解"frontmatter 是什么、什么时候用完整模板/最小模板"，对使用者没有价值。
      */
     new Setting(host)
-      .setName('谱面设置写在哪里（跟着谱走）')
+      .setName(tt('谱面设置写在哪里（跟着谱走）'))
       .setDesc(
-        '写在谱面里：代码块里用 # jps-config:{…} 一行携带这份谱的设置，' +
-          '别人打开同一份谱看到的排版就与你一致。\n' +
-          '不必手写 JSON：在嵌入版的顶栏「菜单 → 谱面设置…」里改完，应用会自动写回这一行' +
-          '（只写与默认不同的项）。\n' +
-          '⚠ 一个笔记里有多个 jps 代码块时，每块各自写自己的 # jps-config；.jps 文件同理（写在文件里）。',
+        tt(
+          '写在谱面里：代码块里用 # jps-config:{…} 一行携带这份谱的设置，' +
+            '别人打开同一份谱看到的排版就与你一致。\n' +
+            '不必手写 JSON：在嵌入版的顶栏「菜单 → 谱面设置…」里改完，应用会自动写回这一行' +
+            '（只写与默认不同的项）。\n' +
+            '⚠ 一个笔记里有多个 jps 代码块时，每块各自写自己的 # jps-config；.jps 文件同理（写在文件里）。',
+        ),
       )
 
     new Setting(host)
-      .setName('项目主页与仓库')
-      .setDesc('插件源码、问题反馈与更新说明都在 GitHub 仓库里。')
+      .setName(tt('项目主页与仓库'))
+      .setDesc(tt('插件源码、问题反馈与更新说明都在 GitHub 仓库里。'))
       .addButton((b) =>
-        b.setButtonText('打开仓库').onClick(() => {
+        b.setButtonText(tt('打开仓库')).onClick(() => {
           // adj724b：与应用的关于页同一套外链口径（两处都给仓库链接）。
           // 走 `openUrlExternally`（Electron 里 `window.open` 不可靠，那里已按 `_blank` 处理）。
           void openUrlExternally('https://github.com/snailhome/obsidian-ijipu')
         }),
       )
       .addButton((b) =>
-        b.setButtonText('打开官网').onClick(() => {
+        b.setButtonText(tt('打开官网')).onClick(() => {
           void openUrlExternally('https://ijipu.pages.dev')
         }),
       )
@@ -690,12 +751,12 @@ export class IJipuSettingTab extends PluginSettingTab {
      * 码就在正下方，再给一个外链既是多余入口、也把说明拖长（原文案还把 URL 摊在设置页里）。
      * 现在的说明：「如果这个插件帮到了你，欢迎扫码下方的微信赞赏码支持一下。」
      */
-    new Setting(host).setName('支持作者 ❤').setDesc('如果这个插件帮到了你，欢迎扫码下方的微信赞赏码支持一下。')
+    new Setting(host).setName(tt('支持作者 ❤')).setDesc(tt('如果这个插件帮到了你，欢迎扫码下方的微信赞赏码支持一下。'))
     const qrWrap = host.createDiv({ cls: 'ijipu-donate-qr-wrap' })
     qrWrap.createEl('img', {
       cls: 'ijipu-donate-qr',
-      attr: { src: donateQrPng, alt: '微信赞赏码', title: '微信扫码赞赏' },
+      attr: { src: donateQrPng, alt: tt('微信赞赏码'), title: tt('微信扫码赞赏') },
     })
-    qrWrap.createDiv({ cls: 'ijipu-donate-hint', text: '微信扫码赞赏 · 谢谢支持' })
+    qrWrap.createDiv({ cls: 'ijipu-donate-hint', text: tt('微信扫码赞赏 · 谢谢支持') })
   }
 }
