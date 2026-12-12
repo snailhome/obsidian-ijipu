@@ -1,3 +1,21 @@
+# 爱记谱 iJipu 0.53.7
+
+> **修补版（PATCH）**：嵌入版 iJipu 升到 0.87.4 —— 谱面页「在应用里编辑」点进去是空应用的问题已修。
+
+## 变更
+
+- **嵌入版 iJipu 0.87.4**（含 `adj1350`）：乐谱库谱面页的「在应用里编辑」链接是 `/app/?src=<谱地址>`，
+  站点的出站脚本会把 `href` 整条重写成 `?lang=…&theme=…`，`?src=` 被抹掉 ⇒ 点进去是**空应用**。
+  现在只追加/覆盖 `lang`、`theme` 两个参数，谱照旧带过去；同源「打开应用」链接也会带上这两项。
+- 插件自身代码与 0.53.6 相同（`main.js` 除嵌入版产物外无逻辑改动）。
+
+### English
+
+- **Embedded iJipu is now 0.87.4** (`adj1350`): "Edit in app" on a score page (which links to
+  `/app/?src=<score>`) used to open an empty app because the site's outbound hook rewrote the whole
+  `href` and dropped `?src=`. It now only sets `lang` and `theme`, so the score still travels.
+- Plugin logic is unchanged from 0.53.6 apart from the embedded build.
+
 # 爱记谱 iJipu 0.53.6
 
 > **修补版（PATCH）**：英文界面里设置页签不再露中文（`adj1349`）。
