@@ -239,7 +239,7 @@ export class IJipuSettingTab extends PluginSettingTab {
      * 几何一律走引擎 `rangeBox()`（应用与 CLI 同一份 ✓）；`score` 需要"面板实测到的墨迹盒"，
      * 量不到时命令会**明确报错并说明原因**（不猜、也不静默退回整页 ✗）。
      */
-    new Setting(host)
+    const exportRangeSetting = new Setting(host)
       .setName(tt('导出范围（导出 / 复制时的画布口径）'))
       .setDesc(
         tt(
@@ -256,6 +256,9 @@ export class IJipuSettingTab extends PluginSettingTab {
           void this.plugin.saveSettings({ from: 'settingsTab' })
         })
       })
+    // adj1339（用户 2026-12-12 截图报回）：说明比下拉框长得多，默认同行布局会把文字挤成一条窄列；
+    // 加类名后由 styles.css 把说明摊满整行、控件落到下一行右侧
+    exportRangeSetting.settingEl.addClass('ijipu-setting-stacked')
 
     /**
      * adj912（用户 2026-10-13 定稿）：**图片分辨率**（1× / 2× / 4×）—— 与菜单「分辨率」组是**同一个值**。
@@ -263,7 +266,7 @@ export class IJipuSettingTab extends PluginSettingTab {
      * 只作用于**位图**出口（「复制图片」与「保存为 PNG」）；SVG 是矢量 ⇒ **不受分辨率影响**
      * （「复制 SVG 文本」「保存为 SVG」不看这个值）。默认 2×（= 144 DPI），缺省值只在 `types.ts` 定义一处。
      */
-    new Setting(host)
+    const imageScaleSetting = new Setting(host)
       .setName(tt('图片分辨率（复制图片 / 保存为 PNG）'))
       .setDesc(
         tt(
@@ -280,6 +283,7 @@ export class IJipuSettingTab extends PluginSettingTab {
           void this.plugin.saveSettings({ from: 'settingsTab' })
         })
       })
+    imageScaleSetting.settingEl.addClass('ijipu-setting-stacked')
 
     /**
      * adj1329（用户 2026-12-11 要求）：**音色库入口从「说明」页移到「设置」页**。

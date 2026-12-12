@@ -9631,6 +9631,26 @@ if (true) {
     resolvePreviewTheme({ ...base, enabled: true, kvMode: 'dark' }) === 'dark')
 }
 
+// adj1335（用户 2026-12-12 定）：首次安装插件时按系统语言定缺省——中文系统中文，
+// 其它系统有目录就用、没有就英文；存过的值优先。
+{
+  const i18nSrc1335 = String(readFileSync('src/i18n.ts', 'utf8'))
+  check('adj1335 插件首次启动按系统语言：读 Obsidian 的 `localStorage["language"]`，再退 `navigator.languages`',
+    /localStorage\.getItem\('language'\)/.test(i18nSrc1335) && /navigator\.languages/.test(i18nSrc1335))
+  check('adj1335 插件 `initLocale`：null/空串 ⇒ 探测系统语言；显式值 ⇒ `normalizeLocale`（用户选的优先）',
+    /value === '' \? detectSystemLocale\(\) : normalizeLocale\(value\)/.test(i18nSrc1335))
+  check('adj1335 插件 **负对照**：把 `initLocale` 改回恒用 `normalizeLocale` ⇒ 上面那条判红',
+    !/export function initLocale\(value: string \| null \| undefined\): void \{\s*current = normalizeLocale\(value\)\s*\}/.test(i18nSrc1335))
+  /**
+   * adj1336（用户实报）：预览工具条的**显示模式主按钮**和菜单「跟随视图（…）」里的模式名
+   * 是**单独成句**的短词（`modeLabelOf()` 拿表里的中文去查目录），提取脚本看不见这种动态键，
+   * 所以必须在目录里显式钉住三条 —— 少一条，那个按钮就一直显示中文。
+   */
+  const en1336 = String(readFileSync('src/i18n.en.ts', 'utf8'))
+  check('adj1336 显示模式三个短词都有英文（`整页` / `满宽` / `谱面`，动态键提取脚本抓不到）',
+    /"整页": "Full page"/.test(en1336) && /"满宽": "Full width"/.test(en1336) && /"谱面": "Score"/.test(en1336))
+}
+
 // ⚠ 这一行**不能删**：它是套件唯一的"总结 + 计数"输出（缺了它，失败数就看不到了）。
 //   实测踩过：一次编辑顺手把它删掉，套件仍以退出码报错，但输出里再也看不到 `N passed, M failed`。
 console.log(`\n${pass} passed, ${fail} failed`)

@@ -360,6 +360,11 @@ const en: Catalog = {
   "跟随视图": "Follow view",
   "跟随视图（{mode}）": "Follow view ({mode})",
   "跟随视图（与当前显示模式一致，默认）": "Follow view (match current display mode, default)",
+  // adj1336（用户实报）：工具栏「显示模式」主按钮与菜单「跟随视图（…）」里的**模式名本身**
+  // 是单独成句的短词（`modeLabelOf` 直接查），之前只在长句里翻过，缺这三条 ⇒ 一直显示中文。
+  "整页": "Full page",
+  "满宽": "Full width",
+  "谱面": "Score",
   "路径为空或不合法": "Path is empty or invalid",
   "这一页是插件自己的偏好：只影响本插件里的谱面预览与导出，不会写进 .jps 源码；谱面排版请到嵌入版的顶栏「菜单 → 谱面设置…」里改（会写进谱面，跟着谱走）。": "This page holds this plugin's own preferences: they only affect score previews and exports inside this plugin, and are not written into .jps source. To change score layout, use the embedded app's top bar \"Menu → Score settings…\" (that is written into the score and travels with it).",
   "这份笔记没有打开在任何可编辑的页签里": "This note is not open in any editable tab",

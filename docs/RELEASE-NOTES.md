@@ -1,3 +1,30 @@
+# 爱记谱 iJipu 0.53.1
+
+> **修补版（PATCH）**：设置页改成「名称/说明在上、控件在下」的竖排（用户 2026-12-12 截图要求）；英文界面几处回落中文修掉（关于页、设置页诊断、预览工具条的显示模式）；设置页「诊断」整页英文化。嵌入版同步升到 **0.87.0**。
+
+## 变更
+
+- **设置页竖排**：每个设置项的标题与说明占整行，下拉框/输入框放到下一行并靠左 —— 说明文字不再被挤压成窄条，长说明（如「导出范围」「图像分辨率」）能完整读。
+- **预览工具条的显示模式**：「整页 / 满宽 / 谱面」是动态查表的**短词**，提取脚本看不见 ⇒ 目录里显式补了三条，主按钮与「跟随视图（…）」菜单项都跟着变。
+- **设置页「诊断」整页英文化**：最近运行记录、完整诊断报告、按钮与说明全部走目录；中文界面下仍显示中文原文。
+- **提示条**：右上角提示渲染时再查一次目录，启动早期弹出、当时按中文存下的提示也会跟着语言显示。
+- **首次启动按系统语言**：没存过语言时，中文系统 ⇒ 中文，其它系统 ⇒ 英文（之前一律中文）。
+- **嵌入版**：随应用 0.87.0 重出（官网/文档/工具页双语、仓库 README 双语）。
+
+### English
+
+- **Settings layout**: each setting now uses two rows — name and description span the full width, the control sits below and left-aligned, so long descriptions are readable.
+- **Bilingual leftovers**: the about page, the diagnostic report and the view-mode short words ("Full page / Full width / Score") now follow the UI language again.
+- **First run**: with no saved language, Chinese systems get Chinese and everything else gets English.
+- **Embedded app**: rebuilt with iJipu 0.87.0 (bilingual website, docs and tool pages).
+
+### 说明
+
+- 0.53.0 提到"诊断页有意保留中文"已作废：诊断页现在也跟随界面语言（见上）。
+- 谱面文件名「未命名谱面」仍不跟界面语言走（否则同一份谱在两种语言下会存成两个文件）。
+
+
+
 # 爱记谱 iJipu 0.53.0
 
 > **新增版（MINOR）**：插件界面支持中英双语，语言选择放在「设置 → 语言」，并且**与嵌入版 iJipu 的「全局设置 → 语言」是同一项**（同一个 `ijipu.locale`，改一处两边都变）。嵌入版同步升到 **0.86.0**。

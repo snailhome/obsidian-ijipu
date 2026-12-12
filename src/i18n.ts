@@ -32,14 +32,53 @@ export const LOCALES: readonly { id: Locale; label: string }[] = [
 /** 与嵌入版共用的存储键 */
 export const LOCALE_KEY = 'ijipu.locale'
 
-/** 缺省语言 */
+/** 缺省语言（用户显式选过、值不认识时的兜底；首次启动见 `detectSystemLocale`） */
 export const DEFAULT_LOCALE: Locale = 'zh-CN'
 
 let current: Locale = DEFAULT_LOCALE
 
-/** 把任意值归一到支持的语言 */
+/** 把任意值归一到支持的语言（空值/不认识交给调用方决定） */
 export function normalizeLocale(value: string | null | undefined): Locale {
   return value === 'en' ? 'en' : DEFAULT_LOCALE
+}
+
+/**
+ * 首次启动的缺省语言：按**系统语言**定（用户 2026-12-12 定，与应用侧同一口径）。
+ *
+ * - 中文系统（`zh` / `zh-CN` / `zh-TW` …）⇒ 中文；
+ * - 其它语言 ⇒ 有目录就用它，没有就英文（现在只有中文/英文两套）；
+ * - 拿不到系统语言 ⇒ 英文。
+ *
+ * Obsidian 把界面语言记在 `localStorage['language']`（值是 `en` / `zh` / `zh-TW` 这类），
+ * 没读到再退 `navigator.languages`。`tags` 只在测试里显式传。
+ */
+export function detectSystemLocale(tags?: readonly string[]): Locale {
+  const list = tags ?? systemLanguageTags()
+  for (const raw of list) {
+    const tag = String(raw ?? '').toLowerCase()
+    if (tag === '') continue
+    if (tag.startsWith('zh')) return 'zh-CN'
+    const base = tag.split(/[-_]/)[0]
+    const hit = LOCALES.find((l) => l.id === base)
+    if (hit) return hit.id
+  }
+  return 'en'
+}
+
+/** 系统语言的候选列表（Obsidian 记的值优先，其次浏览器/系统） */
+function systemLanguageTags(): string[] {
+  const tags: string[] = []
+  try {
+    const saved = window.localStorage.getItem('language')
+    if (saved) tags.push(saved)
+  } catch {
+    /* 隐私模式：忽略 */
+  }
+  if (typeof navigator !== 'undefined') {
+    if (navigator.language) tags.push(navigator.language)
+    for (const l of navigator.languages ?? []) tags.push(l)
+  }
+  return tags
 }
 
 /** 当前语言 */
@@ -47,9 +86,12 @@ export function getLocale(): Locale {
   return current
 }
 
-/** 启动/收到宿主改变时调用：只改内存状态，落盘与广播由调用方负责 */
+/**
+ * 启动/收到宿主改变时调用：只改内存状态，落盘与广播由调用方负责。
+ * **没存过（首次安装）就按系统语言定**；空串也当没存过。
+ */
 export function initLocale(value: string | null | undefined): void {
-  current = normalizeLocale(value)
+  current = value === null || value === undefined || value === '' ? detectSystemLocale() : normalizeLocale(value)
 }
 
 /** 翻译一句中文原文（缺条目回落中文） */
