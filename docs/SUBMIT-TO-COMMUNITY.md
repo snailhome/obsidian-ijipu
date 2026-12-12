@@ -33,6 +33,19 @@
 4. 描述可用 manifest 里那句英文，或写更长的中文说明（README 摘录会自动展示）。
    建议补上：官网 <https://ijipu.pages.dev>、以及**仅桌面端**的说明。
 
+### 2.5 发版只用一条命令（`E-2026-627`）
+
+目录**按 `manifest.json` 的版本号去找同名 Release**：`0.53.5` 对应 tag `0.53.5`，**不能带 `v`**。
+手工 `git tag v0.53.5` + `gh release create v0.53.5` 会立刻报
+「No release matches your manifest version」。
+
+```powershell
+npm run build          # 产出 main.js
+npm run release        # = node scripts/release.mjs：tag 名 = manifest 版本，推 tag、建/更新 Release、传三个附件
+```
+
+脚本会拒绝任何不是裸版本号的 tag，并在 Release 已存在时**覆盖附件**（标题保留人工写的描述）。
+
 ## 三、提交后会发生什么
 
 - 目录**自动审核**，把要修正的点显示在仪表盘；修正方式：**改仓库 → 递增版本 → 发新 Release**。

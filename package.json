@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs",
     "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
-    "smoke": "esbuild scripts/smoke-frontmatter.mts --bundle --platform=node --format=esm --target=node20 --log-level=warning --alias:@ijipu/engine=./vendor/engine/index.ts --alias:obsidian=./scripts/obsidianStub.ts --alias:electron=./scripts/fakeElectron.ts --outfile=dist-smoke/smoke.mjs && node dist-smoke/smoke.mjs"
+    "smoke": "esbuild scripts/smoke-frontmatter.mts --bundle --platform=node --format=esm --target=node20 --log-level=warning --alias:@ijipu/engine=./vendor/engine/index.ts --alias:obsidian=./scripts/obsidianStub.ts --alias:electron=./scripts/fakeElectron.ts --outfile=dist-smoke/smoke.mjs && node dist-smoke/smoke.mjs",
+    "release": "node scripts/release.mjs"
   },
   "keywords": [
     "obsidian",
