@@ -1,3 +1,17 @@
+# 爱记谱 iJipu 0.53.2
+
+> **修补版（PATCH）**：只把**嵌入版**跟到 iJipu **0.87.1**（修官网英文顶栏被挤爆）。插件自身界面无改动。
+
+## 变更
+
+- **嵌入版重出**：`0.87.1`。
+- 插件代码、设置项、语言目录与 0.53.1 完全相同。
+
+### English
+
+- **Embedded app rebuilt** from iJipu 0.87.1 (landing-page header fix on the English site).
+- Plugin code, settings and translations are unchanged from 0.53.1.
+
 # 爱记谱 iJipu 0.53.1
 
 > **修补版（PATCH）**：设置页改成「名称/说明在上、控件在下」的竖排（用户 2026-12-12 截图要求）；英文界面几处回落中文修掉（关于页、设置页诊断、预览工具条的显示模式）；设置页「诊断」整页英文化。嵌入版同步升到 **0.87.0**。
