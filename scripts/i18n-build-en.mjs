@@ -6,7 +6,7 @@
  *   - 与源码里 t()/tt() 的键核对，缺的列出来（不静默通过）
  *   - 输出 src/i18n.en.ts（排序、稳定、可直接 tsc）
  */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { extractKeys } from './i18n-extract.mjs'
 
@@ -17,15 +17,25 @@ const OUT = join(ROOT, 'src/i18n.en.ts')
 const merged = {}
 let files = 0
 for (const name of readdirSync(RAW)) {
-  if (!name.endsWith('.json')) continue
+  if (!name.endsWith('.json') || name === 'pinned.json') continue
   const data = JSON.parse(readFileSync(join(RAW, name), 'utf8'))
   Object.assign(merged, data)
   files++
 }
 
+/**
+ * `pinned.json`：**动态键**（`t(表里的中文)` 这种，提取脚本看不见）钉在目录里（adj1349）。
+ * 不钉的话每次重建都会把它们丢掉——实测「整页/满宽/谱面」丢掉后 `adj1336` 立刻红，
+ * 界面上那个显示模式按钮也退回中文。
+ */
+const PINNED = join(RAW, 'pinned.json')
+const pinnedKeys = existsSync(PINNED) ? Object.keys(JSON.parse(readFileSync(PINNED, 'utf8'))) : []
+if (pinnedKeys.length > 0) Object.assign(merged, JSON.parse(readFileSync(PINNED, 'utf8')))
+
 const keys = extractKeys()
 const missing = keys.filter((k) => !(k in merged))
-const body = [...keys]
+const allKeys = [...new Set([...keys, ...pinnedKeys])].sort()
+const body = [...allKeys]
   .map((k) => `  ${JSON.stringify(k)}: ${JSON.stringify(merged[k] ?? k)},`)
   .join('\n')
 
@@ -44,6 +54,8 @@ ${body}
 export default en
 `
 writeFileSync(OUT, header, 'utf8')
-console.log(`合并 ${files} 个分片 → ${Object.keys(merged).length} 条；源码键 ${keys.length} 个，缺 ${missing.length}`)
+console.log(
+  `合并 ${files} 个分片 + ${pinnedKeys.length} 个钉住键 → ${Object.keys(merged).length} 条；源码键 ${keys.length} 个，缺 ${missing.length}`,
+)
 if (missing.length) console.log(missing.map((k) => `  - ${k}`).join('\n'))
 process.exitCode = missing.length ? 1 : 0

@@ -60,6 +60,20 @@ export function settingsTabs(showDiagnostics: boolean): SettingsTabId[] {
   return showDiagnostics ? [...SETTINGS_TABS, DIAGNOSTICS_TAB] : SETTINGS_TABS.slice()
 }
 
+/**
+ * 页签显示名（adj1349，用户 2026-12-12 截图报「英文界面里页签还是中文」）。
+ *
+ * 页签 id 是中文常量，原来直接 `t(id)` 传**变量** ⇒ `i18n-extract` 只抽字面量
+ * ⇒ 这四个键从没进过英文目录，英文下就露中文。
+ * 这里**就地写 `t('…')` 字面量**（不能提到模块顶层：那时语言还没初始化，会冻住中文）。
+ */
+function tabLabel(id: SettingsTabId): string {
+  if (id === '嵌入版') return t('嵌入版')
+  if (id === '说明') return t('说明')
+  if (id === '诊断') return t('诊断')
+  return t('设置')
+}
+
 export class IJipuSettingTab extends PluginSettingTab {
   plugin: IJipuPlugin
   /** 当前页签（会话内保持：重画/切走再回来都停在同一页）；adj1328：默认停在「设置」 */
@@ -117,7 +131,7 @@ export class IJipuSettingTab extends PluginSettingTab {
       else this.renderEmbed(panel)
     }
     for (const id of visibleTabs) {
-      const btn = tabsEl.createEl('button', { cls: 'ijipu-settings-tab', text: t(id) })
+      const btn = tabsEl.createEl('button', { cls: 'ijipu-settings-tab', text: tabLabel(id) })
       btn.setAttr('type', 'button')
       btn.onclick = () => {
         this.activeTab = id

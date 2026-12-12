@@ -1,3 +1,21 @@
+# 爱记谱 iJipu 0.53.6
+
+> **修补版（PATCH）**：英文界面里设置页签不再露中文（`adj1349`）。
+
+## 变更
+
+- **设置页签翻译补上**：英文界面里 `嵌入版` / `说明` / `诊断` 三个页签原来显示中文
+  （页签 id 是中文常量，`t(id)` 传的是变量，提取脚本抓不到这些键，英文目录里从来没有它们）。现在按字面量取词；
+  同时把「整页 / 满宽 / 谱面」三个动态短词钉进目录（`pinned.json`），重建目录不会再丢。
+- 其它文字没动。插件行为、设置项、嵌入版都与 0.53.5 相同。
+
+### English
+
+- **Settings tabs now translate**: in English the `Embedded` / `About` / `Diagnostics` tabs no longer
+  fall back to Chinese (their ids are Chinese constants, so the key extractor never saw them and the
+  English catalog lacked them). Dynamic short labels such as full page / full width / score are pinned
+  so a catalog rebuild cannot drop them. No behaviour or setting changes.
+
 # 爱记谱 iJipu 0.53.5
 
 > **修补版（PATCH）**：嵌入版重出 —— 应用内三本手册按界面语言取文档（`adj1345`，iJipu **0.87.3**）。
