@@ -7334,7 +7334,8 @@ console.log('\n[adj741] 手机端 P0：桌面专属能力按需加载 + 平台�
     check('adj923 ① 源码负对照：把该分支改回旧写法（`target = workspace.getRightLeaf(false) ?? …`）⇒ 上面那条判假',
       brokenRight !== main923 && !judgeRight(brokenRight))
     check('adj923 ① 决策日志带"复用 / 新建"（本机跑不了 Obsidian，右栏到底有没有多开只能靠这条日志）',
-      /右侧栏\$\{rightReused \? '\*\*复用\*\*已有嵌入版页签' : '新建了一个嵌入版页签'\}/.test(main923))
+      /右侧栏\{how\}（现共有 \{n\} 个嵌入版页签）/.test(main923) &&
+        /how: rightReused \? t\('\*\*复用\*\*已有嵌入版页签'\) : t\('新建了一个嵌入版页签'\)/.test(main923))
   }
 
   // ───────────────── ② PC 端点 `.jps` ⇒ 直进嵌入版 ─────────────────

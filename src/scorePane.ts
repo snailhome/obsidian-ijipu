@@ -1566,15 +1566,21 @@ toolbar.dataset.ijipuPane = String(paneId)
               const name =
                 (el.className || '').split(/\s+/).filter(Boolean).slice(0, 2).join('.') || el.tagName.toLowerCase()
               chain.push(
-                `${name}[overflowY=${cs.overflowY} touchAction=${cs.touchAction} scroll=${el.scrollHeight}/${el.clientHeight}${canScroll ? ' ⬍可滚' : ''}]`,
+                `${name}[overflowY=${cs.overflowY} touchAction=${cs.touchAction} scroll=${el.scrollHeight}/${el.clientHeight}${canScroll ? ' ' + tt('⬍可滚') : ''}]`,
               )
               el = el.parentElement
             }
             const s = scroller as HTMLElement | null
+            const ancestorName = s
+              ? (s.className || '').split(/\s+/).filter(Boolean).slice(0, 2).join('.') || s.tagName.toLowerCase()
+              : tt('（没找到！）')
             plugin.lastToolbarClick =
-              `[滚动链路] 视口=${window.innerWidth}×${window.innerHeight}｜` +
-              `最近可滚祖先=${s ? `${(s.className || '').split(/\s+/).filter(Boolean).slice(0, 2).join('.') || s.tagName.toLowerCase()}` : '（没找到！）'}｜` +
-              chain.join(' → ')
+              tt('[滚动链路] 视口={w}×{h}｜最近可滚祖先={ancestor}｜{chain}', {
+                w: window.innerWidth,
+                h: window.innerHeight,
+                ancestor: ancestorName,
+                chain: chain.join(' → '),
+              })
           } catch {
             /* 诊断失败不影响交互 */
           }

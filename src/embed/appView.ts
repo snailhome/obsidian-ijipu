@@ -100,7 +100,7 @@ export class IJipuAppView extends ItemView {
   private refreshHeader(): void {
     const how: HeaderRefresh = refreshLeafHeader(this.leaf as unknown as LeafHeaderLike, this.getDisplayText())
     if (how === 'none') {
-      this.plugin.note('宿主没有可用的页签头刷新入口（updateHeader / tabHeaderInnerTitleEl 都没有）⇒ 标题要等下次布局变化')
+      this.plugin.note(t('宿主没有可用的页签头刷新入口（updateHeader / tabHeaderInnerTitleEl 都没有）⇒ 标题要等下次布局变化'))
     }
   }
 

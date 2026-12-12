@@ -199,15 +199,20 @@ export function planHqBankLoad(
  * 笼统说"请检查网络"会把用户引到错误方向（adj728 的由来）。
  * @param detail 宿主捕获到的技术细节（可选，附在最后）
  */
-export function hqBankFailureText(lib: HqSampleLibrary, detail?: string): string {
-  return (
-    `音源「${lib.name}」自动下载失败（约 ${(lib.sizeBytes / 1_000_000).toFixed(1)} MB）。` +
-    `这通常是**该下载地址在你所在网络不可达**，而不是你网络差——` +
-    `可以手动导入一次（**导入后会持久缓存，之后不再联网**）：` +
-    `在「设置 → 音色库」点「导入音色文件…」选择本地的 .sf2 文件即可` +
-    (lib.downloadPage ? `；还没有这个文件的话，先点那里的「打开下载页」自己下一个。` : `。`) +
-    (detail ? `\n技术细节：${detail}` : '')
+export function hqBankFailureText(
+  lib: HqSampleLibrary,
+  detail?: string,
+  tr: (key: string, vars?: Record<string, string | number>) => string = (s) => s,
+): string {
+  const core = tr(
+    '音源「{v0}」自动下载失败（约 {v1} MB）。这通常是该下载地址在你所在网络不可达，而不是你网络差——可以手动导入一次（导入后会持久缓存，之后不再联网）：在「设置 → 音色库」点「导入音色文件…」选择本地的 .sf2 文件即可。',
+    { v0: tr(lib.name), v1: (lib.sizeBytes / 1_000_000).toFixed(1) },
   )
+  const page = lib.downloadPage
+    ? tr('还没有这个文件的话，先点那里的「打开下载页」自己下一个。')
+    : ''
+  const tech = detail ? tr('技术细节：{v0}', { v0: detail }) : ''
+  return [core, page, tech].filter(Boolean).join(' ')
 }
 
 /**
@@ -217,10 +222,13 @@ export function hqBankFailureText(lib: HqSampleLibrary, detail?: string): string
  * 而这里的事实是"我们**没有**能让它自动下载的地址"（如 FluidR3：源站返回 HTML 且无 CORS 头）。
  * 两句混用会把用户引向反复重试。
  */
-export function hqBankManualOnlyText(lib: HqSampleLibrary): string {
-  const size = `${(lib.sizeBytes / 1_000_000).toFixed(1)} MB`
+export function hqBankManualOnlyText(
+  lib: HqSampleLibrary,
+  tr: (key: string, vars?: Record<string, string | number>) => string = (s) => s,
+): string {
+  const size = (lib.sizeBytes / 1_000_000).toFixed(1)
   const tail = lib.downloadPage
-    ? `请点「打开下载页」自己下一个（约 ${size}），再回到「设置 → 音色库」点「导入音色文件」选它。`
-    : `请先下载它的 .sf2 文件（约 ${size}），再回到「设置 → 音色库」点「导入音色文件」选它。`
-  return `音源「${lib.name}」不提供应用内自动下载：${tail}`
+    ? tr('请点「打开下载页」自己下一个（约 {v0} MB），再回到「设置 → 音色库」点「导入音色文件」选它。', { v0: size })
+    : tr('请先下载它的 .sf2 文件（约 {v0} MB），再回到「设置 → 音色库」点「导入音色文件」选它。', { v0: size })
+  return tr('音源「{v0}」不提供应用内自动下载：{v1}', { v0: tr(lib.name), v1: tail })
 }

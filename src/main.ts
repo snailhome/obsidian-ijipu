@@ -1551,7 +1551,7 @@ export default class IJipuPlugin extends Plugin {
         this.ribbonEl.addClass('ijipu-ribbon')
         // 开发/排错用：控制台直接看到服务地址，便于在浏览器里对照排查
         void this.getEmbedUrl().then((u) => {
-          if (u) this.note(`嵌入版服务已就绪：${u}`)
+          if (u) this.note(t('嵌入版服务已就绪：{url}', { url: u }))
         })
       } else if (!this.ribbonEl.isConnected) {
         // 之前被移除过：重新挂回左侧栏（`addRibbonIcon` 只在首次创建元素）
@@ -1610,7 +1610,7 @@ export default class IJipuPlugin extends Plugin {
       const opened = await openWithDefaultApp(this.app, file.path)
       if (opened && sourceLeaf && !keepsSourceOnPreview(mode)) await this.restoreSourceLeaf(sourceLeaf)
       if (opened && sourceLeaf) {
-        this.note('打开方式=defaultApp：按 adj934 的兜底口径**不还原**来源页签（就停在该 .jps 的谱面预览上；按「←」可退回原笔记）')
+        this.note(t('打开方式=defaultApp：按 adj934 的兜底口径**不还原**来源页签（就停在该 .jps 的谱面预览上；按「←」可退回原笔记）'))
       }
       return opened
     }
@@ -1687,11 +1687,23 @@ export default class IJipuPlugin extends Plugin {
   buildDiagnosticsReport(): string {
     const lines: string[] = []
     const push = (s: string): void => void lines.push(s)
-    const platform = Platform.isDesktopApp ? '桌面' : Platform.isMobileApp ? '手机' : '未知'
-    push('【完整诊断报告】（一次取样；直接粘贴给开发者）')
-    push(`插件 ${this.manifest.version}｜嵌入版 ${WEBAPP_META.appVersion}`)
-    push(`平台 ${platform}｜视口 ${window.innerWidth}×${window.innerHeight}｜DPR ${window.devicePixelRatio}`)
-    push(`is-mobile 类 ${document.body.classList.contains('is-mobile') ? '有' : '无'}｜主题 ${document.body.classList.contains('theme-dark') ? 'dark' : 'light'}`)
+    const platform = Platform.isDesktopApp ? t('桌面') : Platform.isMobileApp ? t('手机') : t('未知')
+    push(t('【完整诊断报告】（一次取样；直接粘贴给开发者）'))
+    push(t('插件 {plugin}｜嵌入版 {embed}', { plugin: this.manifest.version, embed: WEBAPP_META.appVersion }))
+    push(
+      t('平台 {platform}｜视口 {w}×{h}｜DPR {dpr}', {
+        platform,
+        w: window.innerWidth,
+        h: window.innerHeight,
+        dpr: window.devicePixelRatio,
+      }),
+    )
+    push(
+      t('is-mobile 类 {yes}｜主题 {theme}', {
+        yes: document.body.classList.contains('is-mobile') ? t('有') : t('无'),
+        theme: document.body.classList.contains('theme-dark') ? 'dark' : 'light',
+      }),
+    )
 
     /** 取一个元素的"影响滚动/裁剪"的关键计算值 */
     const factsOf = (el: Element): string => {
@@ -1713,9 +1725,9 @@ export default class IJipuPlugin extends Plugin {
       document.querySelector<HTMLElement>('.ijipu-score')
 
     push('')
-    push('— 滚动链路（从预览容器往上）—')
+    push(t('— 滚动链路（从预览容器往上）—'))
     if (!activeContainer) {
-      push('（当前页面找不到本插件的预览容器：请先打开一份 `.jps` 或含 ` ```jps ` 的笔记）')
+      push(t('（当前页面找不到本插件的预览容器：请先打开一份 `.jps` 或含 ` ```jps ` 的笔记）'))
     } else {
       let el: HTMLElement | null = activeContainer
       let depth = 0
@@ -1736,78 +1748,114 @@ export default class IJipuPlugin extends Plugin {
         }
         probe = probe.parentElement
       }
-      push(`  小结：可滚容器 = ${scrollers.length > 0 ? scrollers.join(' / ') : '（一个都没有 ⇒ 滚动不可能发生）'}`)
-    }
-
-    push('')
-    push('— 工具条实物 —')
-    const bars = Array.from(document.querySelectorAll<HTMLElement>('.ijipu-score-toolbar'))
-    if (bars.length === 0) push('  （DOM 里没有工具条元素）')
-    for (const el of bars) {
-      const cs = window.getComputedStyle(el)
-      const r = el.getBoundingClientRect()
-      const parent = el.parentElement
-      const where = parent === document.body ? 'document.body' : `容器内（父=${(parent?.className || '').split(/\s+/).slice(0, 2).join('.') || parent?.tagName}）`
       push(
-        `  ${where}｜面板id=${el.dataset.ijipuPane ?? '?'}｜revealed=${el.hasClass('is-revealed') ? 'Y' : 'N'}` +
-          `｜userHidden=${el.hasClass('is-user-hidden') ? 'Y' : 'N'}｜visibility=${cs.visibility} opacity=${cs.opacity} position=${cs.position}` +
-          `｜rect=${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)}｜inline=${el.getAttribute('style') ?? '（无）'}`,
+        t('  小结：可滚容器 = {list}', {
+          list: scrollers.length > 0 ? scrollers.join(' / ') : t('（一个都没有 ⇒ 滚动不可能发生）'),
+        }),
       )
     }
 
     push('')
-    push('— 面板布局 —')
+    push(t('— 工具条实物 —'))
+    const bars = Array.from(document.querySelectorAll<HTMLElement>('.ijipu-score-toolbar'))
+    if (bars.length === 0) push(t('  （DOM 里没有工具条元素）'))
+    for (const el of bars) {
+      const cs = window.getComputedStyle(el)
+      const r = el.getBoundingClientRect()
+      const parent = el.parentElement
+      const where =
+        parent === document.body
+          ? 'document.body'
+          : t('容器内（父={name}）', { name: (parent?.className || '').split(/\s+/).slice(0, 2).join('.') || parent?.tagName || '?' })
+      push(
+        `  ${where}｜${t('面板id={id}', { id: el.dataset.ijipuPane ?? '?' })}｜revealed=${el.hasClass('is-revealed') ? 'Y' : 'N'}` +
+          `｜userHidden=${el.hasClass('is-user-hidden') ? 'Y' : 'N'}｜visibility=${cs.visibility} opacity=${cs.opacity} position=${cs.position}` +
+          `｜rect=${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)}｜inline=${el.getAttribute('style') ?? t('（无）')}`,
+      )
+    }
+
+    push('')
+    push(t('— 面板布局 —'))
     const pane = document.querySelector<HTMLElement>('.ijipu-score')
     if (pane) push(`  ${factsOf(pane)}`)
     const svgs = document.querySelector<HTMLElement>('.ijipu-svgs')
     if (svgs) push(`  ${factsOf(svgs)}`)
 
     push('')
-    push('— 最近交互记录 —')
-    push(`  工具条：${this.lastToolbarInfo ?? '（无）'}`)
-    push(`  点击/滚动：${this.lastToolbarClick ?? '（无）'}`)
-    push(`  裁剪：${this.lastCropInfo ?? '（无）'}`)
-    push(`  嵌入版服务：${this.lastEmbedError ?? '（无错误）'}`)
+    push(t('— 最近交互记录 —'))
+    push(t('  工具条：{v}', { v: this.lastToolbarInfo ?? t('（无）') }))
+    push(t('  点击/滚动：{v}', { v: this.lastToolbarClick ?? t('（无）') }))
+    push(t('  裁剪：{v}', { v: this.lastCropInfo ?? t('（无）') }))
+    push(t('  嵌入版服务：{v}', { v: this.lastEmbedError ?? t('（无错误）') }))
 
     push('')
-    push('— 插件自身位置（adj855；定位"我更新的目录 ≠ Obsidian 加载的目录"）—')
-    push(`  插件目录 manifest.dir = ${this.manifest.dir ?? '（未知）'}｜id=${this.manifest.id}｜版本=${this.manifest.version}`)
-    push(`  （配置目录 configDir = ${this.app.vault.configDir}；若上面那个插件目录不是 <库根>/${this.app.vault.configDir}/plugins/${this.manifest.id} ⇒ 说明你库里还有副本在被加载 ✓）`)
-
-    push('')
-    push('— 嵌入版服务产物自检（adj847；**若显示"（本次取样后才取回，请再点一次生成并复制）"就再点一次** ✓）—')
-    push(`  ① 自报家门：${this.embedHelloInfo ?? '**未收到 ✗**（桥没执行到安装，或嵌入视图没重开 ⇒ 请关掉嵌入版视图再打开一次，然后重载插件）'}`)
+    push(t('— 插件自身位置（adj855；定位"我更新的目录 ≠ Obsidian 加载的目录"）—'))
+    push(t('  插件目录 manifest.dir = {dir}｜id={id}｜版本={version}', {
+      dir: this.manifest.dir ?? t('（未知）'),
+      id: this.manifest.id,
+      version: this.manifest.version,
+    }))
     push(
-      `  ② 服务端产物：${this.embedServeInfo ?? '（本次取样后才取回，请再点一次「生成并复制」即可看到结果 ✓）'}`,
+      t('  （配置目录 configDir = {configDir}；若上面那个插件目录不是 <库根>/{configDir}/plugins/{id} ⇒ 说明你库里还有副本在被加载 ✓）', {
+        configDir: this.app.vault.configDir,
+        id: this.manifest.id,
+      }),
     )
 
     push('')
-    push('— 嵌入版 iframe 候选（用于定位「未在 N 秒内应答」）—')
+    push(t('— 嵌入版服务产物自检（adj847；**若显示"（本次取样后才取回，请再点一次生成并复制）"就再点一次** ✓）—'))
+    push(t('  ① 自报家门：{v}', {
+      v:
+        this.embedHelloInfo ??
+        t('**未收到 ✗**（桥没执行到安装，或嵌入视图没重开 ⇒ 请关掉嵌入版视图再打开一次，然后重载插件）'),
+    }))
+    push(
+      t('  ② 服务端产物：{v}', {
+        v: this.embedServeInfo ?? t('（本次取样后才取回，请再点一次「生成并复制」即可看到结果 ✓）'),
+      }),
+    )
+
+    push('')
+    push(t('— 嵌入版 iframe 候选（用于定位「未在 N 秒内应答」）—'))
     {
       const frames = Array.from(document.querySelectorAll('iframe'))
-      if (frames.length === 0) push('  （页面里没有 iframe ⇒ 嵌入版确实没打开过）')
+      if (frames.length === 0) push(t('  （页面里没有 iframe ⇒ 嵌入版确实没打开过）'))
       const chosen = this.embedRpcWindow()
       for (let i = 0; i < frames.length; i += 1) {
         const f = frames[i]
-        const src = f.src === '' ? '(空)' : f.src.replace(/^https?:\/\//, '').slice(0, 60)
+        const src = f.src === '' ? t('(空)') : f.src.replace(/^https?:\/\//, '').slice(0, 60)
         const win = f.contentWindow
-        const same = win !== null && win === chosen ? '**← 插件会发给它**' : ''
+        const same = win !== null && win === chosen ? t('**← 插件会发给它**') : ''
         // 能否读到 iframe 内部（同源才可读；读不到不影响 postMessage ✓，但能佐证托管方式）
-        let probe = '未知'
+        let probe = t('未知')
         try {
           const doc = win?.document
-          probe = doc === undefined || doc === null ? '不可读(跨源?)' : `可读,readyState=${doc.readyState}`
+          probe = doc === undefined || doc === null ? t('不可读(跨源?)') : t('可读,readyState={s}', { s: doc.readyState })
         } catch {
-          probe = '不可读(跨源)'
+          probe = t('不可读(跨源)')
         }
-        const visible = f.offsetWidth > 0 && f.offsetHeight > 0 ? '可见' : '隐藏/零尺寸'
-        push(`  #${i + 1} ${visible}｜src=${src}｜contentWindow=${win === null ? '空' : '有'}｜内部=${probe} ${same}`)
+        const visible = f.offsetWidth > 0 && f.offsetHeight > 0 ? t('可见') : t('隐藏/零尺寸')
+        push(
+          t('  #{n} {visible}｜src={src}｜contentWindow={win}｜内部={probe} {same}', {
+            n: i + 1,
+            visible,
+            src,
+            win: win === null ? t('空') : t('有'),
+            probe,
+            same,
+          }),
+        )
       }
-      push(`  嵌入版服务错误：${this.lastEmbedError ?? '（无错误）'}｜嵌入版通道（allowExternalApi）=${this.allowExternalApi ? '开' : '关'}`)
+      push(
+        t('  嵌入版服务错误：{err}｜嵌入版通道（allowExternalApi）={api}', {
+          err: this.lastEmbedError ?? t('（无错误）'),
+          api: this.allowExternalApi ? t('开') : t('关'),
+        }),
+      )
     }
 
     push('')
-    push('— 嵌入版服务**实际发出的**产物是否含桥（adj847 ✓）—')
+    push(t('— 嵌入版服务**实际发出的**产物是否含桥（adj847 ✓）—'))
     /**
      * adj847（用户实测：探针仍不通 ✗，而报告构建是 `@f059a55a` ✓）：
      * 需要分辨两种可能 ——
@@ -1822,9 +1870,13 @@ export default class IJipuPlugin extends Plugin {
         const win = this.embedRpcWindow()
         const frames = Array.from(document.querySelectorAll('iframe'))
         const url = frames.map((f) => f.src).find((s) => /^https?:\/\/(127\.0\.0\.1|localhost)/.test(s)) ?? ''
-        if (url === '') return '  （取不到嵌入版 URL ⇒ 没打开过嵌入版）'
-        return `  目标：${url.replace(/^https?:\/\//, '').slice(0, 60)}｜窗口=${win === null ? '无' : '有'}｜` +
-          '（下面这次取回是**异步**的，稍后本报告末尾会补一行结果 ✓）'
+        if (url === '') return t('  （取不到嵌入版 URL ⇒ 没打开过嵌入版）')
+        return (
+          t('  目标：{url}｜窗口={win}｜', {
+            url: url.replace(/^https?:\/\//, '').slice(0, 60),
+            win: win === null ? t('无') : t('有'),
+          }) + t('（下面这次取回是**异步**的，稍后本报告末尾会补一行结果 ✓）')
+        )
       })(),
     )
     void (async () => {
@@ -1840,17 +1892,22 @@ export default class IJipuPlugin extends Plugin {
          *  · 否 ✗ ⇒ 插件**仍在发旧产物** ⇒ 只需**真正重载插件** ✓（我重建后必须重载 ✓）。
          */
         this.embedServeInfo =
-          `取回 ${html.length} 字符｜桥关键字=$${html.includes('__ijipuAppResponse') ? '是 ✓' : '否 ✗'}` +
-          `｜**新版 ASCII 标记 bridge-installed**=${html.includes('bridge-installed') ? '**是 ✓（服务端已在发新产物）**' : '**否 ✗（服务端仍在发旧产物！）**'}` +
-          `｜html 头部=${html.slice(0, 40).replace(/\s+/g, ' ')}`
+          t('取回 {n} 字符｜桥关键字={k}｜**新版 ASCII 标记 bridge-installed**={marker}｜html 头部={head}', {
+            n: html.length,
+            k: html.includes('__ijipuAppResponse') ? t('是 ✓') : t('否 ✗'),
+            marker: html.includes('bridge-installed')
+              ? t('**是 ✓（服务端已在发新产物）**')
+              : t('**否 ✗（服务端仍在发旧产物！）**'),
+            head: html.slice(0, 40).replace(/\s+/g, ' '),
+          })
       } catch (e) {
-        this.embedServeInfo = `取回失败：${e instanceof Error ? e.message : String(e)}`
+        this.embedServeInfo = t('取回失败：{msg}', { msg: e instanceof Error ? e.message : String(e) })
       }
     })()
 
     push('')
-    push('— 源码态事件序列（最近 12 条；用于定位"按 Ctrl+P 闪回预览"）—')
-    if (this.sourceModeLog.length === 0) push('  （还没记录到事件：先在 jps 代码块源码态按一次 Ctrl+P 再回来）')
+    push(t('— 源码态事件序列（最近 12 条；用于定位"按 Ctrl+P 闪回预览"）—'))
+    if (this.sourceModeLog.length === 0) push(t('  （还没记录到事件：先在 jps 代码块源码态按一次 Ctrl+P 再回来）'))
     for (const l of this.sourceModeLog) push(`  ${l}`)
     return lines.join('\n')
   }
@@ -1957,8 +2014,12 @@ export default class IJipuPlugin extends Plugin {
      * 这个环境里我无法运行 Obsidian，只能靠这条日志把运行时事实带回来。
      */
     this.note(
-      `打开方式=${mode} 来源页签=${sourceLeaf ? sourceLeaf.getViewState().type : '（无）'}` +
-        ` ⇒ 动作=${plan.kind} detachSource=${plan.detachSource}`,
+      t('打开方式={mode} 来源页签={type} ⇒ 动作={kind} detachSource={detach}', {
+        mode,
+        type: sourceLeaf ? sourceLeaf.getViewState().type : t('（无）'),
+        kind: plan.kind,
+        detach: String(plan.detachSource),
+      }),
     )
     let target: WorkspaceLeaf | null
     /** adj923（用户要求 ①）：本趟「右侧栏」是**复用**了已有实例，还是新建了一个（只用于下面那句日志） */
@@ -1998,8 +2059,10 @@ export default class IJipuPlugin extends Plugin {
        * 只能靠这条日志把运行时事实带回来（与上面那条同一个用途）。
        */
       this.note(
-        `打开方式=right：右侧栏${rightReused ? '**复用**已有嵌入版页签' : '新建了一个嵌入版页签'}` +
-          `（现共有 ${workspace.getLeavesOfType(VIEW_TYPE_IJIPU_APP).length} 个嵌入版页签）`,
+        t('打开方式=right：右侧栏{how}（现共有 {n} 个嵌入版页签）', {
+          how: rightReused ? t('**复用**已有嵌入版页签') : t('新建了一个嵌入版页签'),
+          n: workspace.getLeavesOfType(VIEW_TYPE_IJIPU_APP).length,
+        }),
       )
     } else {
       target = workspace.getLeaf('tab')
@@ -2046,8 +2109,9 @@ export default class IJipuPlugin extends Plugin {
         : null
     if (!restoring && !isSameLeaf && sourceLeaf && keepsSourceOnPreview(mode)) {
       this.note(
-        `打开方式=${mode}：按 adj934 的兜底口径**不还原**来源页签` +
-          '（当前页签就停在该 .jps 的谱面预览上；按页签栏那枚「←」可退回原笔记）',
+        t('打开方式={mode}：按 adj934 的兜底口径**不还原**来源页签（当前页签就停在该 .jps 的谱面预览上；按页签栏那枚「←」可退回原笔记）', {
+          mode,
+        }),
       )
     }
 
@@ -2122,7 +2186,7 @@ export default class IJipuPlugin extends Plugin {
         workspace.setActiveLeaf(sourceLeaf, { focus: true })
       }
     } else if (isSameLeaf) {
-      this.note(`打开方式=${mode}：就地替换来源页签（不关）`)
+      this.note(t('打开方式={mode}：就地替换来源页签（不关）', { mode }))
     } else if (plan.kind === 'right-sidebar' && sourceLeaf) {
       /**
        * adj934：「右侧栏」档现在**不还原**来源页签（见上面 `restoring` 的说明）⇒ 上面那段
@@ -2178,10 +2242,12 @@ export default class IJipuPlugin extends Plugin {
       // 丢掉栈尾属于**本插件 `.jps` 视图**的历史项：还原它们会再路由一次、覆盖用户刚点的谱
       for (let i = 0; i < disposal.dropCount; i += 1) backHistory.pop()
       await hist.back()
-      this.note(`来源页签已**还原**（回到上一份视图，不关掉它；丢掉 ${disposal.dropCount} 条本插件 .jps 历史）`)
+      this.note(
+        t('来源页签已**还原**（回到上一份视图，不关掉它；丢掉 {n} 条本插件 .jps 历史）', { n: disposal.dropCount }),
+      )
       return 'back'
     }
-    this.note('来源页签没有可还原的上一份视图 ⇒ 关掉它（原来就是空页签，宿主会补回一个）')
+    this.note(t('来源页签没有可还原的上一份视图 ⇒ 关掉它（原来就是空页签，宿主会补回一个）'))
     leaf.detach()
     return 'detach'
   }
