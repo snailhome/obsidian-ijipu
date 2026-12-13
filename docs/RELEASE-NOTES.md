@@ -1,3 +1,24 @@
+# 爱记谱 iJipu 0.53.8
+
+> **修补版（PATCH）**：嵌入版 iJipu 升到 0.87.5 —— 右栏三个按钮改成"图标显示下一档"。
+
+## 变更
+
+- **嵌入版 iJipu 0.87.5**（含 `adj1351`）：右栏顶部三个按钮（宽度档 / 页签位置 / 插入⇄浮动）原来画的是
+  **当前状态**（宽栏时画宽栏，点下去却变窄栏），现在一律画**下一档**，与首页语言按钮的口径一致；
+  提示改成「宽度变宽栏（当前窄栏，320px）」，先说结果、不带"点击："前缀。
+  同时修掉英文里 "Width becomes Width" 的撞键（宽度档名由单字「宽/窄」改成「宽栏/窄栏」）。
+- 插件自身代码与 0.53.7 相同（`main.js` 除嵌入版产物外无逻辑改动）。
+
+### English
+
+- **Embedded iJipu is now 0.87.5** (`adj1351`): the three buttons at the top of the right dock
+  (width / tab position / insert⇄float) now show the **next** state instead of the current one,
+  matching the website language toggle; their tooltips read "Width becomes Wide (now Narrow, 320px)"
+  with no "Click:" prefix. Also fixes the English "Width becomes Width" collision by renaming the
+  width labels.
+- Plugin logic is unchanged from 0.53.7 apart from the embedded build.
+
 # 爱记谱 iJipu 0.53.7
 
 > **修补版（PATCH）**：嵌入版 iJipu 升到 0.87.4 —— 谱面页「在应用里编辑」点进去是空应用的问题已修。
