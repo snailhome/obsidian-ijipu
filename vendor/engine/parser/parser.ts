@@ -68,7 +68,7 @@ export function tempoLabel(num: string | undefined, text: string | undefined): s
 
 /** 解析一个 C 行（歌词）：每个汉字/音节对应一个音符；@ 占位（占一个字空间）；~ 连字；
  *  中文标点不占音符位，紧跟前面的字渲染（adj35） */
-function parseLyricContent(
+export function parseLyricContent(
   content: string,
   line: number,
 ): { chars: LyricChar[]; variants: LyricVariant[]; errors: ParseError[] } {
@@ -169,7 +169,9 @@ function parseLyricContent(
       if (k < n) {
         if (pending) {
           pending.text += content[k]
-          pending.raw += content[k]
+          // adj1352：raw 保留 `~`——重排/格式化写回源码时不能把它丢掉，
+          // 否则 `五~六` 会变成两个槽位。
+          pending.raw += `~${content[k]}`
         } else {
           mountPunct()
           chars.push({ text: content[k], skip: false, punctuation: false, pos: i, raw: '~' + content[k] })

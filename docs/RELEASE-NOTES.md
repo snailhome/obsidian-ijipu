@@ -1,3 +1,17 @@
+# 爱记谱 iJipu 0.53.9
+
+> **修补版（PATCH）**：嵌入版 iJipu 升到 0.88.0 —— 歌词重排补空格、格式化/重排菜单快捷键，桌面谱面可选本机字体。
+
+## 变更
+
+- **嵌入版 iJipu 0.88.0**（含 `adj1352`～`adj1354`）：歌词重排时在歌词字之间补空格；菜单新增「格式化(&L)」（Ctrl+L），「重排脚本(&R)」改用 Ctrl+R；桌面版「谱面 → 字体」可选本机字体，其它端保持原字体列表，缺少所选字体时回落到默认字体栈。
+- **引擎同步 0.50.0**：插件预览用的引擎跟着应用升级，重排歌词空格等排版结果与应用一致；插件自身代码与 0.53.8 相同。
+
+### English
+
+- **Embedded iJipu is now 0.88.0** (`adj1352`–`adj1354`): lyric reflow now inserts spaces between lyric characters; the menu gains "格式化(&L)" (Ctrl+L), and "重排脚本(&R)" uses Ctrl+R; desktop score font settings can pick local fonts, other hosts keep the preset list and fall back to the default stack when the chosen font is missing.
+- **Engine synced to 0.50.0**: the plugin preview engine follows the app, so lyric spacing and other layout results stay identical; plugin source logic is unchanged from 0.53.8.
+
 # 爱记谱 iJipu 0.53.8
 
 > **修补版（PATCH）**：嵌入版 iJipu 升到 0.87.5 —— 右栏三个按钮改成"图标显示下一档"。

@@ -2,14 +2,17 @@
  * engine/format/format.ts — 自动格式化（.jps 排版）
  *
  * 规则实现自 JPS 脚本规范（`docs/JPS-SPEC.md`，独立推导、不依赖任何第三方实现）：
- *  - 格式化 Q 行（曲行）；其余行原样保留——**例外**：歌词行（`C…:`）里的 `{tp … }` 替谱段
- *    也是曲部内容，按同样规则格式化（adj629h）；
+ *  - 格式化 Q 行（曲行）；其余行原样保留——**例外**：歌词行（`C…:`）按歌词槽位格式化
+ *    （adj1352：槽位之间统一一个空格，歌词文字不拆不改），其中 `{tp … }` 替谱段也按曲行规则
+ *    格式化（adj629h）；
  *  - 引号内（歌词引用/注释）与跳房子 [] 内不做空格处理；
  *  - 数字前补空格（除非前一位已是 Q/C/空格/(/y）；
  *  - "(" 前补空格；"|" 前补空格；":" 在 "|" 前补空格；"{" "}" 前补空格；
  *  - adj293：描述头属性与内容之间保留且只保留一个空格（如 Y:  钢琴 / Y:钢琴 → Y: 钢琴）。
  */
 import { matchSegmentHead, findSegmentEnd, matchInterludeHead } from '../parser/tokenizer'
+import { parseLyricContent } from '../parser/parser'
+import { lyricSlotSourceOf } from '../parser/lyricSource'
 
 export function formatJps(source: string): string {
   const lines = source.replace(/\r\n/g, '\n').split('\n')
@@ -34,18 +37,36 @@ export function formatLine(raw: string): string {
   // adj293：描述头属性与内容之间保留且只保留一个空格
   const headerM = /^((?:V|B|Z|D|P|J|Y|S)\s*:)\s*(.*)$/.exec(trimmed)
   if (headerM) return `${headerM[1]} ${headerM[2]}`
-  /**
-   * adj629h：**歌词行里的 `{tp … }` 替谱段也要按曲行规则格式化**（用户问）——
-   * 歌词文字保持原样，只把段内那段"曲部内容"过一遍曲行规则（音符/小节线/连音线的空格）。
-   */
+  // adj1352：歌词行按槽位补空格；`{tp … }` 段内也按曲行规则格式化（adj629h）。
   const cM = /^(C\d*\s*:)\s*(.*)$/.exec(trimmed)
   if (cM) return `${cM[1]} ${formatLyricBody(cM[2]).trim()}`.trimEnd()
   if (!/^Q(\d*(?:"[^"]*")?\s*:)/.test(trimmed)) return raw
   return formatMusicBody(trimmed)
 }
 
-/** adj629h：歌词行内容——歌词原样，`{tp … }` 段内按曲行规则格式化 */
+/**
+ * adj1352：歌词行内容——按解析出来的槽位统一用空格连接（`C: 一二三` → `C: 一 二 三`），
+ * `{tp … }` 段内仍按曲行规则格式化。解析有告警（引号未闭合、替谱段未闭合等）时退回旧逻辑，
+ * 只整理 `{tp}`，避免把写坏的行改丢内容。
+ */
 function formatLyricBody(body: string): string {
+  const parsed = parseLyricContent(body, 0)
+  if (parsed.errors.length > 0) return formatLyricBodyLegacy(body)
+  const items: { pos: number; text: string }[] = []
+  for (const ch of parsed.chars) items.push({ pos: ch.pos, text: lyricSlotSourceOf(ch) })
+  for (const v of parsed.variants) {
+    let k = v.pos + 3
+    while (k < body.length && (body[k] === ' ' || body[k] === '\t')) k++
+    const end = findSegmentEnd(body, k)
+    const inner = end < 0 ? '' : body.slice(k, end)
+    items.push({ pos: v.pos, text: `{tp ${formatMusicBody(inner).trim()}}` })
+  }
+  items.sort((a, b) => a.pos - b.pos)
+  return items.map((it) => it.text).join(' ')
+}
+
+/** 解析有告警时的旧口径：歌词文字原样，只整理 `{tp … }` 段 */
+function formatLyricBodyLegacy(body: string): string {
   const out: string[] = []
   let i = 0
   while (i < body.length) {

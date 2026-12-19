@@ -15,7 +15,6 @@
  */
 import type {
   BarlineToken,
-  LyricChar,
   LyricLine,
   MusicGroup,
   MusicLine,
@@ -32,6 +31,7 @@ import { computeSegments } from '../layout/segments'
 // 渐强 `<+++`/连音线 `)` 会被按 token 原顺序拼回 `6--- <+++` / `7-- )`。
 // 这里复用编辑器的同一套规范化，保证**重排与逐行格式化输出一致**。
 import { normalizeHairpinsAndSlurEnds } from '../format/format'
+import { lyricSlotSourceOf } from '../parser/lyricSource'
 import { measureFixedWidth, measureSpaceWidth } from '../layout/index'
 import { tokenDuration } from '../duration'
 import { extractJpsConfig } from '../settings'
@@ -795,23 +795,14 @@ function reflowUnit(unit: UnitInfo, opts: ReflowOptions, cfg: PageConfig): UnitR
   }
 }
 
-/** 歌词槽位文本（含引号注释/后缀标点；`@` 仍写 `@`） */
-function lyricSlotTextOf(ch: LyricChar | undefined): string {
-  if (!ch || ch.skip) return '@'
-  let s = ch.raw || ch.text || ''
-  if (ch.note) s = `"${ch.note}" ${s}`
-  if (ch.trailing) s += ch.trailing
-  return s.trim() === '' ? '@' : s
-}
-
 /** 一条 C 行 → 按音符槽位补齐的字符串数组（缺的补 `@`） */
 function slotsOfLyricLine(ly: LyricLine | undefined, slotCount: number): string[] {
   const out: string[] = []
   const chars = ly?.chars ?? []
-  for (let i = 0; i < slotCount; i++) out.push(lyricSlotTextOf(chars[i]))
+  for (let i = 0; i < slotCount; i++) out.push(lyricSlotSourceOf(chars[i]))
   // 歌词比音符多（少见）：多出来的字并到最后一个槽，别静默丢
   if (chars.length > slotCount && out.length > 0) {
-    const extra = chars.slice(slotCount).map((c) => lyricSlotTextOf(c)).join(' ')
+    const extra = chars.slice(slotCount).map((c) => lyricSlotSourceOf(c)).join(' ')
     out[out.length - 1] = `${out[out.length - 1]} ${extra}`.trim()
   }
   return out
