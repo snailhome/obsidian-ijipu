@@ -210,6 +210,28 @@ const META_GLYPH_W: Record<string, number> = {
   '♯': 13.0, '♭': 13.0,
 }
 
+/**
+ * adj1356（用户 2026-12-28 拍板方案二）：`S:` 谱尾说明的**单行对齐方向**。
+ * 每行行首写方向符：`<` 左对齐、`^` 居中、`>` 右对齐；不写默认右对齐（保持旧行为）。
+ * 方向符只在该行范围内生效，且**不会**作为正文渲染出来。
+ */
+export type NotesAlign = 'left' | 'center' | 'right'
+
+/**
+ * adj1356：解析一行 `S:` 说明，拆出「正文」与「对齐方向」。
+ * - 行首第一个字符是 `<` / `^` / `>` ⇒ 作为方向符剥离；方向符后紧跟的空白一并去掉（不算正文）。
+ * - 其它情况 ⇒ 正文原样、默认右对齐。
+ * 因此正文若真的要以 `<`、`^`、`>` 开头，目前没有转义写法（已在 SYNTAX.md 写明）。
+ */
+export function parseNotesLine(line: string): { text: string; align: NotesAlign } {
+  const m = /^([<^>])\s*([\s\S]*)$/.exec(line)
+  if (m !== null) {
+    const align: NotesAlign = m[1] === '<' ? 'left' : m[1] === '^' ? 'center' : 'right'
+    return { text: m[2], align }
+  }
+  return { text: line, align: 'right' }
+}
+
 /** 估算 13px 元数据文本宽（px） */
 function metaTextW(s: string): number {
   let w = 0
@@ -2183,31 +2205,50 @@ function renderPage(page: ScorePage, config: PageConfig, pageCount: number, opts
     const rightX = width - config.margin_right
     // 可用宽 = 左右边距之间（adj153：文本不超此范围）
     const availW = Math.max(width - config.margin_left - config.margin_right, 10)
+    // adj1356：逐行解析方向符（`<` 左 / `^` 中 / `>` 右），剥掉方向符后再折行——
+    // 方向符本身不算正文宽、不参与换行估算
+    const noteLines = page.meta.notes.map(parseNotesLine)
     // adj630b：先把每段都折好行，才知道整块的**总行数**（末行贴线、往上退，需要总数）
-    const noteSubs = page.meta.notes.map((line) => wrapNotesLine(line, availW, nSize))
+    const noteSubs = noteLines.map(({ text }) => wrapNotesLine(text, availW, nSize))
     const totalRows = Math.max(1, noteSubs.reduce((s, subs) => s + subs.length, 0))
+    const midX = (baseX + rightX) / 2
     let row = 0
-    for (let i = 0; i < page.meta.notes.length; i++) {
+    for (let i = 0; i < noteLines.length; i++) {
       // adj151：新 metaPos["notes_i"] 相对左边距基准；兼容旧 metaPos["notes"]
       // （adj83 语义：相对页面居中）——旧偏移按居中基准解释，避免位置出页面
       const p = config.metaPos?.[`notes_${i}`]
       const pOld = config.metaPos?.['notes']
       const pinnedX = p ? baseX + p.x : pOld ? width / 2 + pOld.x : null
       const offY = p ? p.y : pOld ? pOld.y : 0
+      const align = noteLines[i].align
       const subs = noteSubs[i]
       for (let k = 0; k < subs.length; k++) {
         const sub = subs[k]
         const subW = metaTextW(sub) * (nSize / 13)
         const y = notesRowBaseline({ pageH: height, marginBottom: config.margin_bottom, nSize, row, totalRows }) + offY
-        // 默认（贴右边距）：`text-anchor=end` ⇒ 约束是「左缘 = x − 文本宽 ≥ 左边距」；
-        // 万一某子行仍比可用宽还宽（不可断的长串），退回"左缘贴左边距"（与旧实现的退化方式一致）。
-        // 拖拽过的段落：沿用旧口径（左缘基准、`text-anchor=start`、右缘不超右边距）。
+        /**
+         * 未拖拽的段落按方向符对齐（adj1356）：
+         * - 左：`start`，x = 左边距；
+         * - 中：`middle`，x = 左右边距中点（子行太宽放不下时退回"左缘贴左边距"）；
+         * - 右：`end`，x = 右边距（子行太宽时同样退回"左缘贴左边距"，与旧实现一致）。
+         * 拖拽过的段落沿用旧口径（左缘基准、`text-anchor=start`、右缘不超右边距）。
+         */
+        const anchor = pinnedX !== null ? 'start' : align === 'left' ? 'start' : align === 'center' ? 'middle' : 'end'
+        const autoX =
+          align === 'left'
+            ? baseX
+            : align === 'center'
+              ? Math.max(baseX + subW / 2, Math.min(midX, rightX - subW / 2))
+              : Math.max(rightX, baseX + subW)
         const x =
           pinnedX === null
-            ? Math.max(rightX, baseX + subW)
+            ? autoX
             : Math.min(Math.max(pinnedX, baseX), Math.max(baseX, rightX - subW))
+        // adj1356：给预览拖拽用的**文本左缘**（拖拽 metaPos 以左缘为基准）；居中的 x 是中心点，
+        // 预览端不能再直接拿 x 当左缘，否则一拖就跳半个字宽
+        const leftX = anchor === 'end' ? x - subW : anchor === 'middle' ? x - subW / 2 : x
         body.push(
-          `<text data-meta="notes_${i}" data-notes-line="${i}" data-notes-sub="${k}" data-notes-row="${row}" data-notes-total="${totalRows}" x="${r1n(x)}" y="${r1n(y)}" text-anchor="${pinnedX === null ? 'end' : 'start'}" font-size="${nSize}" font-family="${nFont}" fill="#1b1b1b">${linkifyText(sub)}</text>`,
+          `<text data-meta="notes_${i}" data-notes-line="${i}" data-notes-sub="${k}" data-notes-row="${row}" data-notes-total="${totalRows}" x="${r1n(x)}" y="${r1n(y)}" text-anchor="${anchor}" data-notes-left="${r1n(leftX)}" font-size="${nSize}" font-family="${nFont}" fill="#1b1b1b">${linkifyText(sub)}</text>`,
         )
         row++
       }
