@@ -211,14 +211,14 @@ const META_GLYPH_W: Record<string, number> = {
 }
 
 /**
- * adj1356（用户 2026-12-28 拍板方案二）：`S:` 谱尾说明的**单行对齐方向**。
+ * adj1357（用户 2026-12-28 拍板方案二）：`S:` 谱尾说明的**单行对齐方向**。
  * 每行行首写方向符：`<` 左对齐、`^` 居中、`>` 右对齐；不写默认右对齐（保持旧行为）。
  * 方向符只在该行范围内生效，且**不会**作为正文渲染出来。
  */
 export type NotesAlign = 'left' | 'center' | 'right'
 
 /**
- * adj1356：解析一行 `S:` 说明，拆出「正文」与「对齐方向」。
+ * adj1357：解析一行 `S:` 说明，拆出「正文」与「对齐方向」。
  * - 行首第一个字符是 `<` / `^` / `>` ⇒ 作为方向符剥离；方向符后紧跟的空白一并去掉（不算正文）。
  * - 其它情况 ⇒ 正文原样、默认右对齐。
  * 因此正文若真的要以 `<`、`^`、`>` 开头，目前没有转义写法（已在 SYNTAX.md 写明）。
@@ -2205,7 +2205,7 @@ function renderPage(page: ScorePage, config: PageConfig, pageCount: number, opts
     const rightX = width - config.margin_right
     // 可用宽 = 左右边距之间（adj153：文本不超此范围）
     const availW = Math.max(width - config.margin_left - config.margin_right, 10)
-    // adj1356：逐行解析方向符（`<` 左 / `^` 中 / `>` 右），剥掉方向符后再折行——
+    // adj1357：逐行解析方向符（`<` 左 / `^` 中 / `>` 右），剥掉方向符后再折行——
     // 方向符本身不算正文宽、不参与换行估算
     const noteLines = page.meta.notes.map(parseNotesLine)
     // adj630b：先把每段都折好行，才知道整块的**总行数**（末行贴线、往上退，需要总数）
@@ -2227,7 +2227,7 @@ function renderPage(page: ScorePage, config: PageConfig, pageCount: number, opts
         const subW = metaTextW(sub) * (nSize / 13)
         const y = notesRowBaseline({ pageH: height, marginBottom: config.margin_bottom, nSize, row, totalRows }) + offY
         /**
-         * 未拖拽的段落按方向符对齐（adj1356）：
+         * 未拖拽的段落按方向符对齐（adj1357）：
          * - 左：`start`，x = 左边距；
          * - 中：`middle`，x = 左右边距中点（子行太宽放不下时退回"左缘贴左边距"）；
          * - 右：`end`，x = 右边距（子行太宽时同样退回"左缘贴左边距"，与旧实现一致）。
@@ -2244,7 +2244,7 @@ function renderPage(page: ScorePage, config: PageConfig, pageCount: number, opts
           pinnedX === null
             ? autoX
             : Math.min(Math.max(pinnedX, baseX), Math.max(baseX, rightX - subW))
-        // adj1356：给预览拖拽用的**文本左缘**（拖拽 metaPos 以左缘为基准）；居中的 x 是中心点，
+        // adj1357：给预览拖拽用的**文本左缘**（拖拽 metaPos 以左缘为基准）；居中的 x 是中心点，
         // 预览端不能再直接拿 x 当左缘，否则一拖就跳半个字宽
         const leftX = anchor === 'end' ? x - subW : anchor === 'middle' ? x - subW / 2 : x
         body.push(

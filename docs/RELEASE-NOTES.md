@@ -1,15 +1,17 @@
 # 爱记谱 iJipu 0.54.0
 
-> **功能版（MINOR）**：嵌入版 iJipu 升到 0.90.0 —— 谱尾说明 `S:` 支持逐行左/中/右对齐。
+> **功能版（MINOR）**：嵌入版 iJipu 升到 0.90.0 —— 谱尾说明 `S:` 支持逐行左/中/右对齐，并带上试听停止再播修复。
 
 ## 变更
 
-- **嵌入版 iJipu 0.90.0**（含 `adj1356`）：`S:` 谱尾说明每一行行首可写 `<` 左对齐、`^` 居中、`>` 右对齐；不写方向符的行仍默认右对齐，旧谱不受影响。方向符本身不显示，超宽换行时每个子行沿用该行对齐方式；居中行以左右边距中点为中线，左对齐行贴左边距。预览里拖动说明文字也不再因对齐方式跳位。
+- **嵌入版 iJipu 0.90.0**（含 `adj1357`）：`S:` 谱尾说明每一行行首可写 `<` 左对齐、`^` 居中、`>` 右对齐；不写方向符的行仍默认右对齐，旧谱不受影响。方向符本身不显示，超宽换行时每个子行沿用该行对齐方式；居中行以左右边距中点为中线，左对齐行贴左边距。预览里拖动说明文字也不再因对齐方式跳位。
+- **试听修复（`E-2026-635`）**：嵌入版同时带上应用 0.90.0 的试听时间基准修复，停止后再播不再因主线程定时器抖动而变速。
 - **引擎同步 0.51.0**：插件预览用的引擎跟着应用升级，`S:` 说明的逐行对齐结果与应用一致；插件自身逻辑与 0.53.9 相同，变化仅在引擎与嵌入版产物。
 
 ### English
 
-- **Embedded iJipu is now 0.90.0** (`adj1356`): each `S:` footer-note line can start with `<` for left alignment, `^` for center, or `>` for right; unmarked lines stay right-aligned, so existing scores are unchanged. Markers are hidden, each wrapped sub-line follows its source line's alignment, centered lines use the midpoint between the margins, and left-aligned lines start at the left margin. Dragging a note in the preview also no longer jumps because of its alignment.
+- **Embedded iJipu is now 0.90.0** (`adj1357`): each `S:` footer-note line can start with `<` for left alignment, `^` for center, or `>` for right; unmarked lines stay right-aligned, so existing scores are unchanged. Markers are hidden, each wrapped sub-line follows its source line's alignment, centered lines use the midpoint between the margins, and left-aligned lines start at the left margin. Dragging a note in the preview also no longer jumps because of its alignment.
+- **Playback fix (`E-2026-635`)**: the embedded app also includes the 0.90.0 audio-clock scheduling fix, so playback speed no longer drifts after stopping and replaying because of main-thread timer jitter.
 - **Engine synced to 0.51.0**: the plugin preview engine follows the app so per-line `S:` alignment matches the app; plugin logic is unchanged from 0.53.9 apart from the engine and embedded-app artifacts.
 
 # 爱记谱 iJipu 0.53.9
