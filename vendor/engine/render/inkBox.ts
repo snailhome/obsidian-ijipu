@@ -30,7 +30,8 @@
  */
 import type { PageConfig, ScoreLayout, ScorePage, PlacedToken } from '../types'
 import type { RangeBox } from './range'
-import { digitSlotW } from '../layout/spaceLayout'
+// adj1361：横向墨迹左右缘统一消费 layout/ink.ts 的同一函数（与布局/色块/断言同源）
+import { horizontalInkOf } from '../layout/ink'
 import {
   DOT_R,
   DYN_HALF_H,
@@ -77,10 +78,10 @@ function addNoteInk(a: Acc, n: PlacedToken, ns: number): void {
   const t = n.token
   if (t.kind === 'rest' && t.hidden) return
   const s = noteScaleOf(ns)
-  const left = n.inkLeftX ?? n.x
-  /** 有附点/增时线 ⇒ 墨迹延伸到**块右端**；否则只到"数字槽宽"（AGENTS §五.9） */
-  const hasTail = t.dots > 0 || t.augmentCount > 0
-  const right = n.inkRightX ?? (hasTail ? n.x + n.width : n.x + Math.min(n.width, digitSlotW(ns)))
+  /** 有附点/增时线 ⇒ 墨迹延伸到**块右端**；否则只到"数字槽宽"（AGENTS §五.9，口径统一在 horizontalInkOf） */
+  const hx = horizontalInkOf(n, ns)
+  const left = hx.left
+  const right = hx.right
   const oct = t.kind === 'note' ? t.octaveShift : 0
   const dc = t.diminishCount
   let top = digitTopY(n.y, ns)

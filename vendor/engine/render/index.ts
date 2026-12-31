@@ -18,12 +18,14 @@ import type { PageConfig, PlacedBarline, PlacedBarNumber, PlacedDynamic, PlacedL
 // adj633：倚音上的波音编码（与解析/布局/演奏同源一份清单）
 import { GRACE_MORDENT_CODES } from '../types'
 import { tokenDuration } from '../duration'
+import { noteFontFamily } from '../fonts'
 import { metaAnchorOf, metaAnchorPt, metaAuthorRowY, metaCornerOffsets } from '../layout/metaAnchors'
 // adj1304：作者（Z:）两端对齐的纯几何（只动最后一个空格之前的 label；整行仍右对齐）
 import { alignAuthorLines } from '../layout/authorAlign'
 import {
   DOT_R,
   DOT_R_DOT,
+  DOT_AFTER_DIGIT_GAP,
   DIGIT_HEIGHT_RATIO,
   LAYER_GAP,
   INNER_GAP,
@@ -80,9 +82,10 @@ import {
 } from '../layout/spacing'
 import { tempoLabel } from '../parser/parser'
 import { parseInstrumentRef } from '../playback/instruments'
-import { graceAtTail, graceSlideInk, graceSlotLayout, mordentInkW, slideGlyphInk, BRACE_ARC_DX_RATIO, BRACE_ARC_R_RATIO, BRACE_LINE_DX, accidentalPenDx, accidentalFontSize } from '../layout/spaceLayout'
+import { graceAtTail, graceSlideInk, graceSlotLayout, mordentInkW, slideGlyphInk, BRACE_ARC_DX_RATIO, BRACE_ARC_R_RATIO, BRACE_LINE_DX, accidentalPenDx, accidentalFontSize, digitSlotW } from '../layout/spaceLayout'
 // adj636b：变音角标占位（滑音记号改画在数字左侧后，要与角标并排——渲染与布局同一把尺子）
 import { accidentalBodyW } from '../layout/spaceLayout'
+import { noteBeatX } from '../layout/ink'
 // adj646：角标 ↔ 相邻字符净距（描述头调号与音符变音**共用一条规则**）
 import { accidentalGap } from '../layout/spacing'
 // adj458：波音/滑音改用**用户提供的矢量修饰符**（生成文件，见 scripts/gen-modifier-glyphs.mjs）
@@ -303,15 +306,6 @@ function wrapNotesLine(line: string, availW: number, size: number): string[] {
   return subs.length ? subs : ['']
 }
 
-/**
- * 音符字体栈（`shuzi_font` 为空时的兜底）。
- * adj647：**导出**给宿主实测用——宿主量字形时必须与渲染用**同一串 font-family**，
- * 否则量到的是另一套字体（量测与绘制两套账）。
- */
-export function noteFontFamily(style: string): string {
-  return style || "'Microsoft YaHei', 'SimHei', 'Segoe UI', sans-serif"
-}
-
 /** 音符字体：直接使用页面设置中的字体名（adj105：原 a/b/c 字形改为字体名） */
 function noteFont(style: string): string {
   return noteFontFamily(style)
@@ -448,7 +442,7 @@ function drawKeyName(o: {
         `<tspan dy="${r1n(raise)}" dx="${r2n(letterDx)}">${xmlEsc(letter)}</tspan>`
       : xmlEsc(letter)
     parts.push(
-      `<text ${o.headAttrs ?? ''}x="${o.x}" y="${o.y}" font-size="${o.size}" font-family="${o.font}"${o.midAttrs ?? ''} fill="#1b1b1b"${o.tailAttrs ?? ''}>${o.prefix}${body}</text>`,
+      `<text ${o.headAttrs ?? ''}x="${o.x}" y="${o.y}" font-size="${o.size}" font-family="${xmlEsc(o.font)}"${o.midAttrs ?? ''} fill="#1b1b1b"${o.tailAttrs ?? ''}>${o.prefix}${body}</text>`,
     )
   }
   /**
@@ -542,7 +536,7 @@ function renderMeta(page: ScorePage, config: PageConfig, opts?: RenderFontMeta):
     // adj176：与调号同步右移 KEY_SHIFT（adj629v：不再叠加 accShift，= 号与调式行严格对齐）
     const pos = posOf('tempo', { x: tempoEqShift + KEY_SHIFT, y: tempoDefY })
     parts.push(
-      `<text data-meta="tempo" x="${pos.x}" y="${pos.y}" font-size="${mSize}" font-family="${mFont}" fill="#1b1b1b">${xmlEsc(tempoLabel(tempoNum ?? undefined, tempoText ?? undefined))}</text>`,
+      `<text data-meta="tempo" x="${pos.x}" y="${pos.y}" font-size="${mSize}" font-family="${xmlEsc(mFont)}" fill="#1b1b1b">${xmlEsc(tempoLabel(tempoNum ?? undefined, tempoText ?? undefined))}</text>`,
     )
   } else if (page.meta.tempo) {
     // 兼容旧数据（无 tempoNum/tempoText 字段）：数字或原文
@@ -553,7 +547,7 @@ function renderMeta(page: ScorePage, config: PageConfig, opts?: RenderFontMeta):
         : xmlEsc(page.meta.tempo.replace(/\s*\n\s*/g, '　'))
     const pos = posOf('tempo', { x: tempoEqShift + KEY_SHIFT, y: tempoDefY })
     parts.push(
-      `<text data-meta="tempo" x="${pos.x}" y="${pos.y}" font-size="${mSize}" font-family="${mFont}" fill="#1b1b1b">${tempoText}</text>`,
+      `<text data-meta="tempo" x="${pos.x}" y="${pos.y}" font-size="${mSize}" font-family="${xmlEsc(mFont)}" fill="#1b1b1b">${tempoText}</text>`,
     )
   }
 
@@ -562,7 +556,7 @@ function renderMeta(page: ScorePage, config: PageConfig, opts?: RenderFontMeta):
   if (page.meta.titles[0]) {
     const pos = posOf('title', { x: 0, y: titleDefY })
     parts.push(
-      `<text data-meta="title" x="${pos.x}" y="${pos.y}" text-anchor="middle" font-size="${config.biaoti_size}" font-family="${config.biaoti_font}" font-weight="bold" fill="#1b1b1b">${linkifyText(page.meta.titles[0])}</text>`,
+      `<text data-meta="title" x="${pos.x}" y="${pos.y}" text-anchor="middle" font-size="${config.biaoti_size}" font-family="${xmlEsc(config.biaoti_font)}" font-weight="bold" fill="#1b1b1b">${linkifyText(page.meta.titles[0])}</text>`,
     )
   }
   // ---- 副标题（上居中锚，主标题下） ----
@@ -571,7 +565,7 @@ function renderMeta(page: ScorePage, config: PageConfig, opts?: RenderFontMeta):
   for (const t of page.meta.titles.slice(1)) {
     const pos = posOf(`subtitle_${subIdx}`, { x: 0, y: subOffY })
     parts.push(
-      `<text data-meta="subtitle_${subIdx}" x="${pos.x}" y="${pos.y}" text-anchor="middle" font-size="${config.fubiaoti_size}" font-family="${config.fubiaoti_font}" fill="#1b1b1b">${linkifyText(t)}</text>`,
+      `<text data-meta="subtitle_${subIdx}" x="${pos.x}" y="${pos.y}" text-anchor="middle" font-size="${config.fubiaoti_size}" font-family="${xmlEsc(config.fubiaoti_font)}" fill="#1b1b1b">${linkifyText(t)}</text>`,
     )
     subOffY += config.fubiaoti_size * 1.3
     subIdx++
@@ -583,7 +577,7 @@ function renderMeta(page: ScorePage, config: PageConfig, opts?: RenderFontMeta):
   for (let i = 0; i < page.meta.instruments.length; i++) {
     const pos = posOf(`instrument_${i}`, { x: 0, y: instOffY })
     parts.push(
-      `<text data-meta="instrument_${i}" x="${pos.x}" y="${pos.y}" text-anchor="middle" font-size="${mSize}" font-family="${mFont}" fill="#1b1b1b">${linkifyText(parseInstrumentRef(page.meta.instruments[i]).display)}</text>`,
+      `<text data-meta="instrument_${i}" x="${pos.x}" y="${pos.y}" text-anchor="middle" font-size="${mSize}" font-family="${xmlEsc(mFont)}" fill="#1b1b1b">${linkifyText(parseInstrumentRef(page.meta.instruments[i]).display)}</text>`,
     )
     instOffY += mSize * 1.4
   }
@@ -605,7 +599,7 @@ function renderMeta(page: ScorePage, config: PageConfig, opts?: RenderFontMeta):
   const num = (v: number): string => String(Math.round(v * 100) / 100)
   for (let i = 0; i < page.meta.authors.length; i++) {
     const pos = posOf(`author_${i}`, { x: 0, y: metaAuthorRowY(i, page.meta.authors.length, mSize) })
-    const fontAttrs = `font-size="${authorSize}" font-family="${mFont}" fill="#1b1b1b"`
+    const fontAttrs = `font-size="${authorSize}" font-family="${xmlEsc(mFont)}" fill="#1b1b1b"`
     if (authorTable === null) {
       parts.push(
         `<text data-meta="author_${i}" x="${pos.x}" y="${pos.y}" text-anchor="end" ${fontAttrs}>${linkifyText(page.meta.authors[i])}</text>`,
@@ -654,7 +648,7 @@ function renderMeterMeta(meter: string, x: number, baseline: number, mFont: stri
     const m = /^\(?(\d+)\s*\/\s*(\d+)\)?$/.exec(part)
     if (!m) {
       out.push(
-        `<text x="${x + gx}" y="${baseline}" font-size="${mSize}" font-family="${mFont}" fill="#1b1b1b">${xmlEsc(part)}</text>`,
+        `<text x="${x + gx}" y="${baseline}" font-size="${mSize}" font-family="${xmlEsc(mFont)}" fill="#1b1b1b">${xmlEsc(part)}</text>`,
       )
       gx += part.length * 7 + 8
       continue
@@ -671,14 +665,14 @@ function renderMeterMeta(meter: string, x: number, baseline: number, mFont: stri
     const numY = lineY - 2 - size * 0.05
     const denY = lineY + 2 + size * 0.85
     const frac =
-      `<text x="${cx}" y="${numY.toFixed(1)}" text-anchor="middle" font-size="${size}" font-family="${mFont}" fill="#1b1b1b">${num}</text>` +
+      `<text x="${cx}" y="${numY.toFixed(1)}" text-anchor="middle" font-size="${size}" font-family="${xmlEsc(mFont)}" fill="#1b1b1b">${num}</text>` +
       `<line x1="${(cx - halfW).toFixed(1)}" y1="${lineY.toFixed(1)}" x2="${(cx + halfW).toFixed(1)}" y2="${lineY.toFixed(1)}" stroke="#1b1b1b" stroke-width="1.1"/>` +
-      `<text x="${cx}" y="${denY.toFixed(1)}" text-anchor="middle" font-size="${size}" font-family="${mFont}" fill="#1b1b1b">${den}</text>`
+      `<text x="${cx}" y="${denY.toFixed(1)}" text-anchor="middle" font-size="${size}" font-family="${xmlEsc(mFont)}" fill="#1b1b1b">${den}</text>`
     if (aux) {
       out.push(
-        `<text x="${(cx - halfW - 5).toFixed(1)}" y="${(baseline + 2).toFixed(1)}" font-size="${auxSize}" font-family="${mFont}" fill="#1b1b1b">(</text>` +
+        `<text x="${(cx - halfW - 5).toFixed(1)}" y="${(baseline + 2).toFixed(1)}" font-size="${auxSize}" font-family="${xmlEsc(mFont)}" fill="#1b1b1b">(</text>` +
           frac +
-          `<text x="${(cx + halfW + 5).toFixed(1)}" y="${(baseline + 2).toFixed(1)}" font-size="${auxSize}" font-family="${mFont}" fill="#1b1b1b">)</text>`,
+          `<text x="${(cx + halfW + 5).toFixed(1)}" y="${(baseline + 2).toFixed(1)}" font-size="${auxSize}" font-family="${xmlEsc(mFont)}" fill="#1b1b1b">)</text>`,
       )
       gx += halfW * 2 + 16
     } else {
@@ -710,7 +704,11 @@ function dotCenterXOf(note: PlacedToken, noteSize: number): number | null {
   if (dotSeg) return dotSeg.x
   const seg0 = note.segments?.[0]
   const mainDur = tokenDuration({ diminishCount: t.diminishCount, augmentCount: t.augmentCount, dots: 0 })
-  return seg0 ? seg0.x + mainDur * seg0.perBeat : note.x + noteSize * 0.62 + rDot
+  const atBeatEnd = seg0 ? noteBeatX(note, mainDur, seg0.perBeat) : note.x + noteSize * 0.62 + rDot
+  // adj1361（用户 2026-12-29）：前倚音/变音/滑音把数字右推后，附点必须跟着让开数字墨迹；
+  // 否则 `3.[2/]` 这类写法在时值优先下附点会压在数字上。附点只往右让，不改拍宽。
+  const rightOfDigit = note.x + digitSlotW(noteSize) + DOT_AFTER_DIGIT_GAP(noteSize) + rDot
+  return Math.max(atBeatEnd, rightOfDigit)
 }
 
 /** 末个附点的**右缘** x（供减时线延伸用）；无附点返回 null */
@@ -776,7 +774,7 @@ function renderNote(note: PlacedToken, config: PageConfig): string {
     const sym = t.accidental === '#' ? '#' : t.accidental === '$' ? 'b' : '♮'
     const penDx = note.accidentalGeo?.penDx ?? accidentalPenDx(size, t.accidental)
     parts.push(
-      `<text x="${r1n(x + penDx)}" y="${y - 10 * s}" font-size="${r1n(accidentalFontSize(size))}" font-family="${font}" fill="#1b1b1b">${sym}</text>`,
+      `<text x="${r1n(x + penDx)}" y="${y - 10 * s}" font-size="${r1n(accidentalFontSize(size))}" font-family="${xmlEsc(font)}" fill="#1b1b1b">${sym}</text>`,
     )
   }
 
@@ -809,7 +807,7 @@ function renderNote(note: PlacedToken, config: PageConfig): string {
    */
   const glyph = t.kind === 'rest' ? '0' : t.kind === 'rhythm' ? 'X' : String(t.pitch)
   parts.push(
-    `<text x="${x}" y="${y}" data-notepos="${nid}" font-size="${size}" font-family="${font}" font-weight="bold" fill="#1b1b1b">${glyph}</text>`,
+    `<text x="${x}" y="${y}" data-notepos="${nid}" font-size="${size}" font-family="${xmlEsc(font)}" font-weight="bold" fill="#1b1b1b">${glyph}</text>`,
   )
 
   // 附点（adj71）：附点是音符的修饰符——增加前面音符一半时值（1. 总宽 1.5 拍、1/. 0.75 拍，
@@ -934,12 +932,12 @@ function renderNote(note: PlacedToken, config: PageConfig): string {
       if (g.accidental) {
         const sym = g.accidental === '#' ? '#' : g.accidental === '$' ? 'b' : '♮'
         parts.push(
-          `<text x="${gx - 3.5 * s}" y="${gy - 6 * s}" font-size="${r1n(8 * s)}" font-family="${font}" fill="#1b1b1b">${sym}</text>`,
+          `<text x="${gx - 3.5 * s}" y="${gy - 6 * s}" font-size="${r1n(8 * s)}" font-family="${xmlEsc(font)}" fill="#1b1b1b">${sym}</text>`,
         )
       }
       // ①数字：adj105 加粗（与主音符粗体一致）
       parts.push(
-        `<text x="${gx}" y="${gy}" font-size="${gSize}" font-family="${font}" font-weight="bold" fill="#1b1b1b">${g.pitch}</text>`,
+        `<text x="${gx}" y="${gy}" font-size="${gSize}" font-family="${xmlEsc(font)}" font-weight="bold" fill="#1b1b1b">${g.pitch}</text>`,
       )
       // adj632（用户要求）：**倚音自身的修饰符**——写在该倚音数字之后（如 `6/[5/&tu]`）。
       //   · `&tu`/`&die`/`&da`：画在该倚音**正上方**，字形与主音符同款（粗体 T / 又 / 扌；`die` 横向缩 0.75）；
@@ -1074,20 +1072,23 @@ function renderNote(note: PlacedToken, config: PageConfig): string {
     const seg0 = note.segments?.[0]
     const pb0 = seg0 ? seg0.perBeat : note.duration > 0 ? note.width / note.duration : digitW
     const segStart0 = seg0 ? seg0.x : x + 6 - Math.min(note.duration, 1) * (pb0 / 2)
-    /** 数字相对**本音符第 0 格**左缘的偏移（`off`）—— 增时线按同一偏移左对齐 */
-    const inCellOff = seg0 ? x - seg0.x : 0
+    /**
+     * adj1361 方案2：增时线固定留在**自己的拍槽左缘**，不再跟随数字在拍槽内的居中偏移右移。
+     * 这样增时线墨迹不会超出本拍预留的槽宽，也不会顶到后面的音符或小节线；
+     * 同时也避免为了这个偏移去改拍宽（那会牵动多声部共享拍宽与声部对齐）。
+     */
     for (let i = 0; i < t.augmentCount; i++) {
       const seg = note.segments?.[i + 1]
       const beatStart = seg ? seg.x : segStart0 + (1 + i) * pb0
       const pb = seg ? seg.perBeat : pb0
-      const lx = seg ? r1n(beatStart + inCellOff) : r1n(beatStart + (pb - digitW) / 2)
+      const lx = seg ? r1n(beatStart) : r1n(beatStart + (pb - digitW) / 2)
       // adj73："-" 字符随音符字号；dominant-baseline=central 使字符垂直居中于数字中心；
       // text-anchor=middle 使字符在占位宽（digitW）内居中；adj76：加粗与数字一致
       // adj374：增时线同样带 data-notepos（与数字同一 id）——播放高亮/光标联动能覆盖到增时线，
       // 此前只有数字带 id，试听时高亮"只显示到数字、后面的 -- 没有高亮"。
       // 属性放在末尾：不影响既有断言/外部消费方对前面属性顺序的假设。
       parts.push(
-        `<text x="${r1n(lx + digitW / 2)}" y="${augY}" text-anchor="middle" dominant-baseline="central" font-weight="bold" font-size="${size}" font-family="${font}" fill="#1b1b1b" data-notepos="${nid}">-</text>`,
+        `<text x="${r1n(lx + digitW / 2)}" y="${augY}" text-anchor="middle" dominant-baseline="central" font-weight="bold" font-size="${size}" font-family="${xmlEsc(font)}" fill="#1b1b1b" data-notepos="${nid}">-</text>`,
       )
     }
   }
@@ -1336,9 +1337,9 @@ function renderBarline(bar: PlacedBarline, noteSize = 18, noteFontFamily = FONT_
       const fx = x + barRightEdge + 2 * s + halfW
       parts.push(
         `<g transform="translate(0,${midY.toFixed(1)}) scale(1,${hScale}) translate(0,${(-midY).toFixed(1)})">` +
-          `<text x="${fx.toFixed(1)}" y="${numY.toFixed(1)}" text-anchor="middle" font-weight="bold" font-size="${size}" font-family="${noteFontFamily}" fill="#1b1b1b">${pm[1]}</text>` +
+          `<text x="${fx.toFixed(1)}" y="${numY.toFixed(1)}" text-anchor="middle" font-weight="bold" font-size="${size}" font-family="${xmlEsc(noteFontFamily)}" fill="#1b1b1b">${pm[1]}</text>` +
           `<line x1="${(fx - halfW).toFixed(1)}" y1="${lineY.toFixed(1)}" x2="${(fx + halfW).toFixed(1)}" y2="${lineY.toFixed(1)}" stroke="#1b1b1b" stroke-width="1"/>` +
-          `<text x="${fx.toFixed(1)}" y="${denY.toFixed(1)}" text-anchor="middle" font-weight="bold" font-size="${size}" font-family="${noteFontFamily}" fill="#1b1b1b">${pm[2]}</text>` +
+          `<text x="${fx.toFixed(1)}" y="${denY.toFixed(1)}" text-anchor="middle" font-weight="bold" font-size="${size}" font-family="${xmlEsc(noteFontFamily)}" fill="#1b1b1b">${pm[2]}</text>` +
         `</g>`,
       )
     } else {
@@ -1480,7 +1481,7 @@ function renderBarNumber(bn: PlacedBarNumber, config: PageConfig): string {
     `<rect x="${r1n(cx - boxW / 2)}" y="${r1n(top)}" width="${r1n(boxW)}" height="${r1n(boxH)}" ` +
     `fill="none" stroke="#1b1b1b" stroke-width="${r1n(BAR_NUMBER_STROKE * noteScaleOf(noteSize))}"/>` +
     `<text x="${r1n(cx)}" y="${r1n(cy)}" text-anchor="middle" dominant-baseline="central" ` +
-    `font-size="${r1n(fs)}" font-family="${noteFont(config.shuzi_font)}" fill="#1b1b1b">${text}</text>` +
+    `font-size="${r1n(fs)}" font-family="${xmlEsc(noteFont(config.shuzi_font))}" fill="#1b1b1b">${text}</text>` +
     `</g>`
   )
 }
@@ -1502,8 +1503,8 @@ function renderLyric(lyric: PlacedLyric, config: PageConfig): string {
   const parts = [
     // 字以 x 为左边缘，中心 = x + 字号/2（对中音符槽中心，adj40）；横向缩放时中心保持对齐
     sx < 1
-      ? `<text x="0" y="${lyric.y}" transform="translate(${r1n(lyric.x + (size * (1 - sx)) / 2)},0) scale(${sx.toFixed(3)},1)" data-cipos="${cid}" font-size="${size}" font-family="${config.geci_font}" fill="#101010">${xmlEsc(lyric.char.text)}</text>`
-      : `<text x="${lyric.x}" y="${lyric.y}" data-cipos="${cid}" font-size="${size}" font-family="${config.geci_font}" fill="#101010">${xmlEsc(lyric.char.text)}</text>`,
+      ? `<text x="0" y="${lyric.y}" transform="translate(${r1n(lyric.x + (size * (1 - sx)) / 2)},0) scale(${sx.toFixed(3)},1)" data-cipos="${cid}" font-size="${size}" font-family="${xmlEsc(config.geci_font)}" fill="#101010">${xmlEsc(lyric.char.text)}</text>`
+      : `<text x="${lyric.x}" y="${lyric.y}" data-cipos="${cid}" font-size="${size}" font-family="${xmlEsc(config.geci_font)}" fill="#101010">${xmlEsc(lyric.char.text)}</text>`,
   ]
   // 引号注释（adj58）：双引号文本显示在「注释后面的歌词」前面，不占歌词对齐位（灰色小字）
   if (lyric.char.note) {
@@ -1518,7 +1519,7 @@ function renderLyric(lyric: PlacedLyric, config: PageConfig): string {
     const nx = lyric.noteX ?? lyric.x - w - LYRIC_COMMENT_GAP
     const ny = lyric.noteY ?? lyric.y
     const sx = lyric.noteSx ?? 1
-    const fontAttrs = `y="${r1n(ny)}" font-size="${noteSize}" font-family="${config.geci_font}" fill="#999"`
+    const fontAttrs = `y="${r1n(ny)}" font-size="${noteSize}" font-family="${xmlEsc(config.geci_font)}" fill="#999"`
     parts.unshift(
       sx < 0.999
         ? // 压缩以**右缘**为基准（贴住本字），与布局的落点口径一致
@@ -1530,7 +1531,7 @@ function renderLyric(lyric: PlacedLyric, config: PageConfig): string {
   // 分开渲染避免标点并入后整个文本视觉中心偏移、与音符失中
   if (lyric.char.trailing) {
     parts.push(
-      `<text x="${r1n(lyric.x + size + 1)}" y="${lyric.y}" font-size="${size}" font-family="${config.geci_font}" fill="#101010">${xmlEsc(lyric.char.trailing)}</text>`,
+      `<text x="${r1n(lyric.x + size + 1)}" y="${lyric.y}" font-size="${size}" font-family="${xmlEsc(config.geci_font)}" fill="#101010">${xmlEsc(lyric.char.trailing)}</text>`,
     )
   }
   return parts.join('\n')
@@ -2089,7 +2090,7 @@ function renderBracket(
   }
   const glyph = b.dir === 'open' ? '(' : ')'
   // adj629b：段层括号**字号不变**，随整层一起压扁——压扁由页组装的整层 `<g>` 统一做，这里不再单独包
-  return `<text x="${r1n(b.x)}" y="${r1n(b.yTop)}" text-anchor="middle" dominant-baseline="central" font-weight="bold" font-size="${size}" font-family="${noteFont(config.shuzi_font)}" fill="#1b1b1b">${glyph}</text>`
+  return `<text x="${r1n(b.x)}" y="${r1n(b.yTop)}" text-anchor="middle" dominant-baseline="central" font-weight="bold" font-size="${size}" font-family="${xmlEsc(noteFont(config.shuzi_font))}" fill="#1b1b1b">${glyph}</text>`
 }
 
 /**
@@ -2248,7 +2249,7 @@ function renderPage(page: ScorePage, config: PageConfig, pageCount: number, opts
         // 预览端不能再直接拿 x 当左缘，否则一拖就跳半个字宽
         const leftX = anchor === 'end' ? x - subW : anchor === 'middle' ? x - subW / 2 : x
         body.push(
-          `<text data-meta="notes_${i}" data-notes-line="${i}" data-notes-sub="${k}" data-notes-row="${row}" data-notes-total="${totalRows}" x="${r1n(x)}" y="${r1n(y)}" text-anchor="${anchor}" data-notes-left="${r1n(leftX)}" font-size="${nSize}" font-family="${nFont}" fill="#1b1b1b">${linkifyText(sub)}</text>`,
+          `<text data-meta="notes_${i}" data-notes-line="${i}" data-notes-sub="${k}" data-notes-row="${row}" data-notes-total="${totalRows}" x="${r1n(x)}" y="${r1n(y)}" text-anchor="${anchor}" data-notes-left="${r1n(leftX)}" font-size="${nSize}" font-family="${xmlEsc(nFont)}" fill="#1b1b1b">${linkifyText(sub)}</text>`,
         )
         row++
       }

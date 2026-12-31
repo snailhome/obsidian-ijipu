@@ -87,6 +87,7 @@ export const DEFS: SettingDef[] = [
   { group: '行距', key: 'height_ciqu', label: '曲部与曲部间距', type: 'number' },
   { group: '行距', key: 'height_ciqu_lyric', label: '曲部与上词部间距', type: 'number' },
   { group: '行距', key: 'height_shengbu', label: '声部间距', type: 'number' },
+  { group: '行距', key: 'minInkGap', label: '最小墨迹间隙', type: 'number' },
   // adj629e/adj629q（同步主项目「布局 → 临时段」三行）：临时叠加段与主旋律 / 歌词行的纵向间距。
   // 默认值取引擎 `SEGMENT_ROW_GAP_DEFAULT`（bz/dsb 22、tp 14），范围取引擎 `GUIDE_LIMITS_EX`。
   { group: '行距', key: 'segmentRowGap', sub: 'bz', label: 'bz 段上下间距', type: 'number' },
@@ -228,4 +229,3 @@ export function isDefaultValue(def: SettingDef, value: unknown): boolean {
 
 // adj738：原来这里转出 `frontmatterKey`（`ijipu_<字段名>`）供界面显示；
 // 笔记 frontmatter 那一层已删除 ⇒ 字段名本身就是谱面 `# jps-config` 的键名，不需要再拼前缀。
-

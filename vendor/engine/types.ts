@@ -1190,6 +1190,12 @@ export interface PageConfig {
   /** adj281：音符空间布局模式——时值优先（音符宽度与拍数成正比）/ 空间优先（预留） */
   noteSpaceLayout: NoteSpaceLayout
   /**
+   * adj1361（用户 2026-12-29）：最小墨迹间隙（px）。水平槽宽随它增减，
+   * 是「时间优化/空间优化」两种布局共用的唯一疏密度开关（0~5 钳制）。
+   * 2026-12-30 用户口径：最小值 0、默认 1、步进 0.2、最大值 5。
+   */
+  minInkGap: number
+  /**
    * adj625（用户要求）：**显示小节计数**——在小节线下方画带方框的小节序号。
    * 谱面级设置（L2，随 .jps 走：开关会改变谱面外观）。
    */
@@ -1343,6 +1349,8 @@ export const defaultPageConfig: PageConfig = {
   align_min_bars: 4,
   // adj289：默认空间优先（指定为默认布局方式）
   noteSpaceLayout: 'space',
+  // adj1361：最小墨迹间隙；2026-12-30 用户改为默认 1px（范围 0~5、步进 0.2）
+  minInkGap: 1,
   // adj625：小节计数（方框小节序号）；间隔默认 4 小节
   // adj630c（用户要求）：默认由**关闭**改为**勾选**（新谱/未写过该项的谱都显示序号）
   showBarCount: true,

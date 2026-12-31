@@ -24,6 +24,7 @@
 import { defaultPageConfig, PAPER_SIZE } from './types'
 import { normalizeFontStack, SCORE_FONT_FIELDS, type EditorPrefs } from './fonts'
 import type { PageConfig } from './types'
+import { INK_GAP_MIN, INK_GAP_MAX } from './layout/spacing'
 
 /** # jps-config 注释行前缀 */
 export const JPS_CONFIG_PREFIX = '# jps-config:'
@@ -110,6 +111,10 @@ function expectDescOf(key: string, v: unknown): string | null {
     }
     case 'noteSpaceLayout':
       return v === 'space' || v === 'duration' ? null : '"space"（空间优先）或 "duration"（时值优先）'
+    case 'minInkGap':
+      return typeof v === 'number' && Number.isFinite(v) && v >= INK_GAP_MIN && v <= INK_GAP_MAX
+        ? null
+        : `数值（${INK_GAP_MIN}~${INK_GAP_MAX} px）`
     /**
      * adj965（EP-02）：水印类型是**枚举** ⇒ 必须显式校验。
      * ⚠ 不写这条的话会落到下面的 `default` 分支，那里对"默认值是字符串"的键只检查 `typeof v === 'string'`
@@ -293,7 +298,13 @@ export function extractLegacyEditorPrefs(code: string): Partial<EditorPrefs> | n
 export function roundPxIntegers(cfg: Partial<PageConfig>): Partial<PageConfig> {
   const out = { ...(cfg as unknown as Record<string, unknown>) }
   for (const [k, v] of Object.entries(out)) {
-    if (typeof v === 'number' && Number.isFinite(v)) out[k] = Math.round(v)
+    if (typeof v === 'number' && Number.isFinite(v)) {
+      // 2026-12-30 用户口径：minInkGap 步进 0.2 ⇒ 允许一位小数（钳在 0~5），不能按整数取整；
+      // 其余 px 设置仍一律整数。
+      out[k] = k === 'minInkGap'
+        ? Math.round(Math.min(INK_GAP_MAX, Math.max(INK_GAP_MIN, v)) * 10) / 10
+        : Math.round(v)
+    }
   }
   if (cfg.heights) {
     const h: Record<string, [number, number, number, number, number?]> = {}

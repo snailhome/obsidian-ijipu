@@ -1,3 +1,17 @@
+# 爱记谱 iJipu 0.54.1
+
+> **跟随版（嵌入版 iJipu 0.91.2，引擎 0.51.1）**（PATCH）：嵌入版升到 0.91.2，带上谱面元素按真实字体墨迹排开、多声部上下对齐、播放色块按实测墨迹、试听停止再播、共享音色库目录等改进；插件自身代码与 0.54.0 相同，变化在嵌入版产物与引擎快照。
+
+## 变更
+
+- **嵌入版 iJipu 0.91.2**（含 `adj1358`～`adj1361`）：谱面布局改为按字体的实测墨迹排布（数字墨迹宽、左右边带、尾墨），多声部与段层按「时值格起点对齐、同时值右边界对齐」统一；播放色块按实测墨迹夹紧；另含试听停止再播（时间基准）、共享音色库目录等应用侧改进。
+- **引擎同步 0.51.1**：插件预览用的引擎跟着应用升级，墨迹宽度与对齐结果与应用一致；`vendor/engine` 93 个文件与源逐字节一致。
+
+### English
+
+- **Embedded iJipu is now 0.91.2** (`adj1358`–`adj1361`): score layout now uses the font's real ink metrics (digit ink width, left/right bearings, trailing ink), multi-voice and section layers share beat-cell starts and equal-duration right edges, playback highlight blocks clamp to measured ink, and the update also includes the playback stop/replay timing fix and shared soundfont directory changes from the app.
+- **Engine synced to 0.51.1**: the preview engine follows the app so ink widths and alignment match; `vendor/engine` matches all 93 source files byte for byte.
+
 # 爱记谱 iJipu 0.54.0
 
 > **功能版（MINOR）**：嵌入版 iJipu 升到 0.90.0 —— 谱尾说明 `S:` 支持逐行左/中/右对齐，并带上试听停止再播修复。

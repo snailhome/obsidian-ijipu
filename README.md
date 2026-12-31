@@ -221,6 +221,7 @@ Q: 1 2 3 4 |
 | 曲-曲间距 | `height_ciqu` | 数字 | 20 |
 | 曲-上词间距 | `height_ciqu_lyric` | 数字 | -5 |
 | 声部间距 | `height_shengbu` | 数字 | 0 |
+| 最小墨迹间隙 | `minInkGap` | 数字 | 1 |
 | 临时段上下间距 | `segmentRowGap` | 映射 | `{bz: 22, dsb: 22, tp: 14}`（bz/dsb 段上下层、替谱层与歌词行的纵向间距；可只写其中一项） |
 
 ### 渲染

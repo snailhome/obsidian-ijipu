@@ -27,6 +27,13 @@ import type { BarlineType } from '../types'
 export const DIGIT_HEIGHT_RATIO = 0.8
 /** 数字底距基线的偏移（descender 估算，px） */
 export const DIGIT_BOTTOM = 2
+/**
+ * adj1358：数字墨迹的栅格安全余量（px）。
+ * 大基准字号量出的墨迹比值，与音符实际字号下的 hinting/抗锯齿边缘会有偏差；
+ * 变音角标在 8.67px 这类小字号下实测会偏出 1px 以上（真浏览器像素核对），
+ * 色块边界在实测值外再各留 2px，保证任何字体下都不碰相邻音符的墨迹。
+ */
+export const TEXT_INK_RASTER_SAFETY = 2
 
 // ---- 层级与层内间距 ----
 /**
@@ -154,7 +161,15 @@ export const barlineTotalW = (type: BarlineType): number => barlineGeometry(type
  * 不随音符占宽(W)放大，宽松时避免"空上加空"、压缩时仍区分小节；
  * 运行时按 noteSize 计算，间距随字号比例缩放）。
  */
-export const barlinePad = (noteSize: number): number => noteSize / 4
+/**
+ * 小节线两侧净间距（adj1361）：基准仍取 noteSize/4（保持既有谱面观感），
+ * 但叠加「最小墨迹间隙」相对默认 1px 的增量 —— 用户调大 `minInkGap` 时，
+ * 小节线两侧间隙与音符墨迹间隙同步变疏，同一个开关控制。
+ */
+// adj1361：基准仍取 noteSize/4（保持既有谱面观感，默认 18 号字 = 4.5px），
+// 只叠加「最小墨迹间隙」相对默认 1px 的增量 ⇒ 调大 minInkGap 时同步变疏，同一个开关控制。
+// 2026-12-30 用户口径：最小墨迹间隙范围 0~5px、默认 1px、步进 0.2px。
+export const barlinePad = (noteSize: number): number => noteSize / 4 + (inkGapPx() - INK_GAP_DEFAULT)
 /** 跳房子线距小节线上端间距（px；adj73：比线下方元素最高点（小节线上端）高 8px） */
 export const VOLTA_BAR_GAP = 8
 /** 跳房子 + 修饰（抬高）每级间距（px） */
@@ -430,8 +445,27 @@ export const TUPLET_LABEL_PAD = 1
 // ---- 水平元素占位 ----
 /** 左右括号（&zkh/&ykh）占位宽度（px，adj64：非时值元素，先扣除再分摊时值宽） */
 export const BRACKET_PAD = 5
-/** 水平元素（音符块/增时线/附点/括号/小节线等）之间最小间距 */
-export const H_GAP = 2
+/**
+ * 相邻元素**墨迹间隙**（px）——水平疏密度的**唯一可调常量**（adj1361）。
+ * 布局的最小需求宽 = 墨迹 + INK_GAP，富余宽再按拍分配；想调密/调疏只改这一个值。
+ * 2026-12-30 用户口径：最小值 0、默认 1、步进 0.2、最大值 5。
+ */
+/** 最小墨迹间隙的取值范围 / 默认值 / 步进（用户 2026-12-30 口径；设置校验与 UI 都引用这一份） */
+export const INK_GAP_MIN = 0
+export const INK_GAP_DEFAULT = 1
+export const INK_GAP_MAX = 5
+export const INK_GAP_STEP = 0.2
+export let INK_GAP = INK_GAP_DEFAULT
+/** adj1361：谱面设置 `minInkGap` 写入当前生效值（px）；水平槽宽随它增减，是疏密度的唯一开关 */
+export function setInkGap(px: number): void {
+  INK_GAP = Number.isFinite(px) ? Math.min(INK_GAP_MAX, Math.max(INK_GAP_MIN, px)) : INK_GAP_DEFAULT
+}
+/** 当前生效的墨迹间隙（px） */
+export function inkGapPx(): number {
+  return INK_GAP
+}
+/** @deprecated adj1361：旧名，保留给既有调用方/断言；新代码一律用 INK_GAP（同一个值） */
+export const H_GAP = INK_GAP
 /** 附点圆心与数字右缘的净间距（adj317：多声部 space 显式 dot 段位置；设计值 18 号字基准，实际 × 主音符缩放因子 s）。
  *  旧实现直接写 `noteSize * 0.2`，本常量统一在 spacing.ts 便于调整。 */
 export const DOT_AFTER_DIGIT_GAP = (noteSize: number) => 0.2 * noteScaleOf(noteSize) * 18
@@ -721,12 +755,12 @@ export const TP_LAYER_TOP_GAP_DEFAULT = 7
  * adj629k（用户要求「替谱两端的括号与音符之间要留一点间距，不紧贴」）：
  * **替谱层自动圆括号与首/末音符的间距**。
  *
- * 为什么比通用的 `nonDurGap`（0.5×字号）大：替谱段常从**小节线**起（锚点音就在小节线右侧
- * 只有 `barInset` 的一点余量），按通用间距算出来的括号会被"小节线内侧"钳制回去、压在数字上
- * （实测左括号右缘越过首音左缘 1.7px ⇒ 看起来 `(4` 紧贴）。替谱层画在自己的一行里
- * （曲行之下、歌词行之上），括号往左越出小节线也不会压到别的东西，所以单给一个更大的间距。
+ * 口径（adj1361，用户实报「tp 两边的括号离音符太宽，保持一个固定比例的间隙即可」）：
+ * 改为与通用 `nonDurGap` 相同的 **0.5×字号**。替谱括号按**墨迹**定位（左贴首音墨迹左缘、
+ * 右贴末音墨迹右缘，见 `placeSegmentOverlays`），不再依赖"小节线内侧槽位"的余量，
+ * 所以不需要再单给一个更大的间距；左端仍取半个间距，抵消数字左侧的视觉留白。
  */
-export const TP_BRACKET_GAP = (noteSize: number) => noteSize * 0.75
+export const TP_BRACKET_GAP = (noteSize: number) => noteSize * 0.5
 
 // ---- 临时多声部段（adj667：{dsb … } 的大括号横向几何）----
 /**

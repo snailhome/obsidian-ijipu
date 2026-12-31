@@ -12,8 +12,9 @@
  * 供后续 P2（每元素时值宽度分配/放置）、P3（断行）、P4（layoutScore 分流）、
  * P5（多声部）复用。均为纯函数，零 React/DOM 依赖。
  */
-import { DOT_R_DOT, BRACKET_PAD, GRACE_SIZE_RATIO, GRACE_SLOT_RATIO, GRACE_SLOT_RATIO_MULTI, GRACE_MARK_GAP, GRACE_MARK_HUG_GAP, DIGIT_INK_ASC_RATIO, digitInkH, noteScaleOf, ACCIDENTAL_FONT_RATIO, accidentalGap, accidentalInkOf, type AccidentalInkMetrics } from './spacing'
+import { DOT_R_DOT, BRACKET_PAD, GRACE_SIZE_RATIO, GRACE_SLOT_RATIO, GRACE_SLOT_RATIO_MULTI, GRACE_MARK_GAP, GRACE_MARK_HUG_GAP, DIGIT_INK_ASC_RATIO, digitInkH, noteScaleOf, ACCIDENTAL_FONT_RATIO, accidentalGap, accidentalInkOf, inkGapPx, type AccidentalInkMetrics } from './spacing'
 import { tokenDuration } from '../duration'
+import { fontDigitBody } from './fontInk'
 // adj633：倚音上的波音编码（与 `types.ts` 同源，避免布局端另写一份判断）
 import { GRACE_MORDENT_CODES } from '../types'
 // adj479：滑音图形的宽高比来自矢量修饰符表（由 scripts/gen-modifier-glyphs.mjs 生成的数据文件）——
@@ -80,8 +81,18 @@ export function splitNoteDur(t: {
 // 本体宽度（各元素不发生水平重叠的最小宽度）
 // ============================================================
 
-/** 音符数字槽宽（0.62×noteSize，与既有时值优先一致） */
-export const digitSlotW = (noteSize: number) => noteSize * 0.62
+/**
+ * 音符数字槽宽 = **数字槽体宽** + 最小墨迹间隙增量（adj1361）。
+ * 口径：槽宽是「一个音至少占多宽」（墨迹 + 与右邻的间隙）。
+ *  · 槽体宽 `fontDigitBody(noteSize)`：无字体实测 = `0.62×noteSize`（旧常量，行为零变化）；
+ *    有实测（adj1361 批 7）= `max(0.62em, maxLeft + maxRight)`（字体的真实数字墨迹 + 安全余量），
+ *    布局阶段就按实测墨迹留位，不再只有色块事后收紧；
+ *  · `horizontalInkOf` 另按纯墨迹算右缘，不把这段间隙当成墨迹。
+ * 2026-12-30 实测：若此处不带增量，空间优先的非撑满行两音之间的间隙会变成 0（14 个 8 分音符
+ * 的短行 gap=2 与 gap=4 坐标完全相同），最小间隙开关在空间优先模式下失效。
+ * 2026-12-30 用户口径：间隙默认值改为 1px ⇒ 增量基准从默认 2 改为默认 1（默认时槽宽仍为 0.62em）。
+ */
+export const digitSlotW = (noteSize: number) => fontDigitBody(noteSize) + (inkGapPx() - 1)
 
 /** 附点本体的圆点直径宽（2×DOT_R_DOT×s） */
 export const dotBodyW = (noteSize: number) => 2 * DOT_R_DOT * noteScaleOf(noteSize)

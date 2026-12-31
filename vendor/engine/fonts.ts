@@ -98,6 +98,16 @@ export function normalizeFontStack(value: string | null | undefined): string {
 /** 谱面字体字段（供统一替换/覆盖用） */
 export const SCORE_FONT_FIELDS = ['biaoti_font', 'fubiaoti_font', 'miaoshu_font', 'notes_font', 'geci_font', 'shuzi_font'] as const
 
+/**
+ * 音符字体栈（`shuzi_font` 为空时的兜底）。
+ * adj647：**导出**给宿主实测用——宿主量字形时必须与渲染用**同一串 font-family**，
+ * 否则量到的是另一套字体（量测与绘制两套账）。
+ * adj1358：挪到 fonts.ts，供渲染与布局共用（布局也要按同一字体量数字墨迹）。
+ */
+export function noteFontFamily(style: string): string {
+  return style || "'Microsoft YaHei', 'SimHei', 'Segoe UI', sans-serif"
+}
+
 /* ------------------------------------------------------------------ *
  * L1 用户个性：编辑器偏好（**不随谱保存**）
  * 分层模型见 docs/SETTINGS-AUDIT.md：

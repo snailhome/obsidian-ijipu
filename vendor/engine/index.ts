@@ -194,7 +194,19 @@ export {
   DEFAULT_METER_BEATS,
   MEASURE_BEATS_EPSILON,
 } from './measures'
-export { layoutScore, measureFixedWidth, keepBarlinesOutOfInk } from './layout'
+export {
+  layoutScore,
+  measureFixedWidth,
+  keepBarlinesOutOfInk,
+  meterGapRight,
+  // adj1361（批 6）：行需求宽（墨迹口径）同源出口——重排规划、布局断行、冒烟共用
+  inkBaseNeed,
+  makeInkRowNeed,
+  measureInkWidth,
+  segBeatNeedsOfTokens,
+  /** adj1361（批 6）：段层拍目标每拍宽的唯一口径（放置/断行/重排共用） */
+  segBeatTargetOf,
+} from './layout'
 export { reflowJps } from './reflow'
 export type { ReflowOptions, ReflowResult } from './reflow'
 export { renderScoreToSvg, keySignatureOf } from './render'
@@ -220,20 +232,24 @@ export { metaAnchorOf, metaAnchorPt, clampMetaPos, metaCornerOffsets, metaAuthor
 export { splitAuthorLine, authorGlyphW, alignAuthorLines } from './layout/authorAlign'
 export type { AuthorLine, AuthorAlign } from './layout/authorAlign'
 export { splitNoteDur, digitSlotW, dotBodyW, augBodyW, slideBodyW, bracketBodyW, noteBodyW, nonDurGap, accidentalBodyW, accidentalPenDx, accidentalInkLeftDx, accidentalInkRightDx, accidentalFontSize, accidentalGlyphOf, braceInkRightOffset, BRACE_LINE_DX, hxBodyW, slideGlyphInk, slideExtraW, graceSlotLayout, graceSlideInk, mordentInkW } from './layout/spaceLayout'
+// adj1361：横向墨迹框与「水平墨迹不重叠」硬原则检查——布局约束/色块边界/冒烟断言共用的唯一口径
+export { horizontalInkOf, noteBeatX, noteInkRightX, inkGapOf, noteHasInkTail, inkLayerKeyOf, checkHorizontalInk, describeInkViolation, INK_OVERLAP_EPS } from './layout/ink'
+export type { HorizontalInkBox, InkViolation } from './layout/ink'
 // adj630b：谱尾说明（`S:`）的行基线——渲染端与预览端拖拽基准共用（不得各写一份）
-export { notesRowBaseline, NOTES_LINE_H_RATIO, NOTES_BOTTOM_GAP, NOTES_DESCENT_RATIO } from './layout/spacing'
+export { notesRowBaseline, NOTES_LINE_H_RATIO, NOTES_BOTTOM_GAP, NOTES_DESCENT_RATIO, INK_GAP, INK_GAP_MIN, INK_GAP_DEFAULT, INK_GAP_MAX, INK_GAP_STEP, setInkGap, inkGapPx } from './layout/spacing'
 export type { NoteDurSplit } from './layout/spaceLayout'
 // adj647：变音角标的字形度量（宿主实测 ⇒ 引擎算占宽/锚点）——两处共用的类型与解析函数
 export { ACC_INK_W_RATIO, ACC_INK_LSB_RATIO, ACCIDENTAL_FONT_RATIO, ACC_GAP_PX, ACC_GAP_BASE_SIZE, accidentalGap, accidentalInkOf, isValidAccidentalInk } from './layout/spacing'
 export type { AccidentalGlyphInk, AccidentalInkMetrics } from './layout/spacing'
 export { accidentalGeometry } from './layout/spaceLayout'
-export type { LayoutFontMeta } from './layout/index'
+export type { LayoutFontMeta, TextInkMeasure, TextInkRatio } from './layout/index'
 // adj638：渲染端可选入参（宿主实测的 `1 = ` / ♯ / ♩ 宽）——应用与插件都按同一份口径传
 export type { RenderFontMeta, KeySignature } from './render/index'
 // adj965（方案「OVL」）：水印/背景层的运行时资源类型——宿主解析好图片后按这个形状传给引擎
 export type { RenderAssets, RenderOpts, OverlayAsset } from './render/index'
 // adj647：音符字体栈（宿主实测字形时必须与渲染用同一串 font-family）
-export { noteFontFamily } from './render/index'
+// adj1358：定义挪到 fonts.ts，渲染与布局共用；这里保持对外导出路径不变。
+export { noteFontFamily } from './fonts'
 // adj428：临时叠加段（{bz … } / {dsb … }）上下两行纵向间距的默认常量；UI 显示缺省值用
 export { SEGMENT_ROW_GAP_DEFAULT } from './layout/spacing'
 // adj672：歌词注释的几何（布局避让与渲染锚点共用同一把尺子；smoke 也用它核对避让结果）

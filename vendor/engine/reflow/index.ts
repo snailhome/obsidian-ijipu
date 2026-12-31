@@ -27,12 +27,13 @@ import { parseJps } from '../parser/parser'
 import { splitBars, countMeasures } from '../parser/bars'
 import { joinBarlineTokens } from '../parser/barlineJoin'
 import { computeSegments } from '../layout/segments'
+import { setInkGap } from '../layout/spacing'
 // 用户 2026-11-26（E-2026-615）：重排也是“格式化”——它从 token 重新拼源码，
 // 渐强 `<+++`/连音线 `)` 会被按 token 原顺序拼回 `6--- <+++` / `7-- )`。
 // 这里复用编辑器的同一套规范化，保证**重排与逐行格式化输出一致**。
 import { normalizeHairpinsAndSlurEnds } from '../format/format'
 import { lyricSlotSourceOf } from '../parser/lyricSource'
-import { measureFixedWidth, measureSpaceWidth } from '../layout/index'
+import { measureFixedWidth, measureInkWidth, segBeatNeedsOfTokens } from '../layout/index'
 import { tokenDuration } from '../duration'
 import { extractJpsConfig } from '../settings'
 
@@ -76,7 +77,15 @@ interface VoicePart {
   /** Q 行 token（已去掉歌词行注入的 `{tp}`） */
   tokens: MusicToken[]
   segs: ReturnType<typeof splitBars>
+  /**
+   * adj1361（批 6）：含歌词行注入 `{tp}` 的 segs，**只用于空间模式的需求宽**。
+   * 布局 `breakRowsSpace` 拿到的 segs 含 tp、`inkBaseNeed` 会给行末 tp 预留括号位；
+   * 重排若用去掉 tp 的 segs，需求宽会少算，同源就不成立。
+   */
+  inkSegs: ReturnType<typeof splitBars>
   lyrics: LyricLine[]
+  /** adj1361（批 6）：段层逐拍需求（与布局 breakRowsSpace 的 segBeatNeedsOf 同源） */
+  segNeeds: Map<number, { minDur: number; extra: number }>
 }
 
 const EPS = 1e-6
@@ -109,10 +118,19 @@ function barOf(type: BarlineToken['type'] = '|'): BarlineToken {
 }
 
 /** 一组声部 → 重排用的 parts（Q token 去掉 tp） */
-function partsOfGroups(groups: MusicGroup[]): VoicePart[] {
+function partsOfGroups(groups: MusicGroup[], noteSize: number): VoicePart[] {
   return groups.map((g) => {
     const tokens = qTokensOf(g)
-    return { voice: g.music.voice, tokens, segs: splitBars(tokens), lyrics: g.lyrics }
+    return {
+      voice: g.music.voice,
+      tokens,
+      segs: splitBars(tokens),
+      // 空间模式需求宽用含 tp 的 segs（与布局断行同源）；输出 Q 行仍用去 tp 的 tokens 重拼
+      inkSegs: splitBars(g.music.tokens),
+      lyrics: g.lyrics,
+      // adj1361（批 6）：段层逐拍需求用含 tp 注入的原始 tokens 算，与布局同源。
+      segNeeds: segBeatNeedsOfTokens(g.music.tokens, noteSize),
+    }
   })
 }
 
@@ -120,7 +138,8 @@ function partsOfGroups(groups: MusicGroup[]): VoicePart[] {
 function availWidthOf(cfg: PageConfig, voices: number): number {
   const page = PAPER_SIZE[cfg.page]?.width ?? 595.28
   const pad = voices > 1 ? cfg.note_size * 2.2 : 0
-  // 与 breakRows/breakRowsSpace 一样扣掉左右 BAR_PAD（各 6px）
+  // 比布局 availW（页面宽 − 左右边距）额外保守扣 12px（沿用旧版左右 BAR_PAD 各 6px 的余量口径）：
+  // 布局断行用同一个 `measureInkWidth` 且不扣这 12px，重排只会更保守、不会比布局更松。
   return Math.max(80, page - cfg.margin_left - cfg.margin_right - pad - 12)
 }
 
@@ -187,19 +206,49 @@ function buildUnits(result: ParseResult): UnitInfo[] {
   return units
 }
 
-/** 每个小节的固定部分宽（多声部取各声部最大） */
-function fixedWidthsOf(parts: VoicePart[], noteSize: number, spaceLayout: boolean): number[] {
+/** 每个小节的固定部分宽（多声部取各声部最大；时值模式用） */
+function fixedWidthsOf(parts: VoicePart[], noteSize: number): number[] {
   const maxBars = Math.max(0, ...parts.map((p) => p.segs.length))
   const out = new Array<number>(maxBars).fill(0)
   for (const p of parts) {
     for (let b = 0; b < p.segs.length; b++) {
-      const w = spaceLayout
-        ? measureSpaceWidth(p.segs[b], noteSize)
-        : measureFixedWidth(p.segs[b], noteSize)
-      out[b] = Math.max(out[b], w)
+      out[b] = Math.max(out[b], measureFixedWidth(p.segs[b], noteSize))
     }
   }
   return out
+}
+
+/**
+ * adj1361（批 6）：重排规划用的行需求宽，返回区间 [start,end) 的需求宽函数。
+ * - 空间优先：与布局断行同源，读 `measureInkWidth`（逐项墨迹 + 项间隙 + 固定项 + 段层缺口），
+ *   多声部取各声部最大。旧式用 `measureSpaceWidth` 只估“自然宽”，缺固定项/段层缺口，
+ *   重排判“放得下”而布局判“放不下”。
+ * - 时值模式：沿用 `measureFixedWidth` 逐小节累加（其语义是固定占宽比例，不改）。
+ */
+function rowNeedOfParts(parts: VoicePart[], cfg: PageConfig): (start: number, end: number) => number {
+  const noteSize = cfg.note_size
+  if (cfg.noteSpaceLayout === 'space') {
+    return (start, end) => {
+      let w = 0
+      for (const p of parts) {
+        // 用 inkSegs（含 tp）：行末 tp 的括号预留与布局 inkBaseNeed 同一口径
+        // adj1361（批 6）：`ink` 传 undefined 走默认度量（重排只有源码、没有渲染字体实测）；
+        // 布局 breakRowsSpace 传的是 fontMeta?.accidentalInk（accInk）。换字体时两者会有差，
+        // 属批 7「真字体回灌」的遗留——届时要把 accInk 一起灌进重排，并同步 segNeeds（下方也传 undefined）。
+        const n = measureInkWidth(p.inkSegs, start, end, noteSize, undefined, p.segNeeds, cfg)
+        if (n > w) w = n
+      }
+      return w
+    }
+  }
+  const fixed = fixedWidthsOf(parts, noteSize)
+  const pref = new Array<number>(fixed.length + 1).fill(0)
+  for (let i = 0; i < fixed.length; i++) pref[i + 1] = pref[i] + fixed[i]
+  return (start, end) => {
+    const a = Math.max(0, Math.min(fixed.length, start))
+    const b = Math.max(a, Math.min(fixed.length, end))
+    return pref[b] - pref[a]
+  }
 }
 
 /** 一行里主旋律的小节线拍位（用来把段起点/终点换算成小节断点） */
@@ -429,7 +478,7 @@ interface Plan {
 
 /** 贪心：最多 N 小节 / 固定占宽比例；遇不可断区向后让 */
 function greedyPlan(
-  fixed: number[],
+  needOf: (start: number, end: number) => number,
   avail: number,
   measureCount: number,
   maxMeasures: number,
@@ -447,14 +496,13 @@ function greedyPlan(
     // 闭合跳房子 `]` 之后是结构边界，不能把这一行排到它后面
     const limit = nextForcedAfter(forced, start, measureCount)
     let end = start
-    let sum = 0
     while (end < measureCount) {
       if (end >= limit) break // 到强制断点就收
       const count = end - start + 1
       if (count > maxMeasures) break
-      const next = sum + fixed[end]
+      // adj1361（批 6）：区间需求宽由调用方给（空间优先 = measureInkWidth 同源账）
+      const next = needOf(start, end + 1)
       if (next / avail > ratio && end > start) break
-      sum = next
       end += 1
       if (end < measureCount && !canBreak(end)) continue // 段内不能断，继续往后吃
     }
@@ -483,7 +531,7 @@ function greedyPlan(
 
 /** 目标行数：在硬上限内做 DP，行数越接近目标越好 */
 function targetPlan(
-  fixed: number[],
+  needOf: (start: number, end: number) => number,
   avail: number,
   measureCount: number,
   maxMeasures: number,
@@ -511,8 +559,8 @@ function targetPlan(
         if (i > nextForcedAfter(forced, j, measureCount)) continue
         const count = i - j
         if (count > maxMeasures) continue
-        let sum = 0
-        for (let b = j; b < i; b++) sum += fixed[b] ?? 0
+        // adj1361（批 6）：整段行需求宽一次取（与布局断行同源）
+        const sum = needOf(j, i)
         const fill = sum / avail
         if (fill > ratio && count > 1) continue
         const overflow = fill > 1 ? 100 : 0
@@ -539,7 +587,7 @@ function targetPlan(
     }
   }
   if (chosen < 0) {
-    return greedyPlan(fixed, avail, measureCount, maxMeasures, ratio, forbidden, forced)
+    return greedyPlan(needOf, avail, measureCount, maxMeasures, ratio, forbidden, forced)
   }
   if (chosen !== target) warnings.push(`目标 ${target} 行做不到，按 ${chosen} 行重排`)
   const cuts: number[] = []
@@ -564,7 +612,8 @@ function planStartsForParts(
   cfg: PageConfig,
 ): { starts: number[]; measureCount: number; warnings: string[] } {
   const measureCount = Math.max(1, ...parts.map((p) => countMeasures(p.tokens)))
-  const fixed = fixedWidthsOf(parts, cfg.note_size, cfg.noteSpaceLayout === 'space')
+  // adj1361（批 6）：行需求宽改由 `rowNeedOfParts` 给（空间优先 = 布局断行同一个 measureInkWidth）
+  const needOf = rowNeedOfParts(parts, cfg)
   const avail = availWidthOf(cfg, parts.length)
   const forbidden = forbiddenBreaksOf(parts, measureCount)
   // 用户 2026-11-24 拍板：`|]/` 随实际行宽调整，**不强制换行**；
@@ -580,8 +629,8 @@ function planStartsForParts(
   const ratioRaw = opts.fixedInkRatio
   const ratio = ratioRaw === undefined ? 1 : Math.min(1, Math.max(0.05, ratioRaw))
   const plan = hasTarget
-    ? targetPlan(fixed, avail, measureCount, maxMeasures, ratio, forbidden, forced, Math.floor(opts.targetLineCount as number))
-    : greedyPlan(fixed, avail, measureCount, maxMeasures, ratio, forbidden, forced)
+    ? targetPlan(needOf, avail, measureCount, maxMeasures, ratio, forbidden, forced, Math.floor(opts.targetLineCount as number))
+    : greedyPlan(needOf, avail, measureCount, maxMeasures, ratio, forbidden, forced)
   return { starts: plan.starts, measureCount, warnings: plan.warnings }
 }
 
@@ -627,7 +676,9 @@ function ensureEndBarline(tokens: MusicToken[]): MusicToken[] {
 /**
  * adj1324：`|"p:5/4"` / `|"d:1=D"` 作用在**下一小节**，不是上一行的收尾。
  * 重排把行断在这个小节线之后时，把拍号/转调备注搬到**下一行行首**的隐藏小节线上；
- * 上一行只留原来的线型/反复/跳房子等。这样显示也在行首（“裸起开头”）。
+ * 上一行只留原来的线型/反复等。这样显示也在行首（“裸起开头”）。
+ * adj1361（用户 2026-12-31）：`["n."` 同样作用在下一小节——落在行末时也搬到下一行行首，
+ * 不能在上一行末尾出现一个孤零零的房子起点（与 E-2026-611 的 p:/d:/[ 同一口径）。
  */
 function moveMeasureChangesToLineStart(pieces: MusicToken[][]): void {
   for (let row = 0; row + 1 < pieces.length; row++) {
@@ -635,15 +686,37 @@ function moveMeasureChangesToLineStart(pieces: MusicToken[][]): void {
     const next = pieces[row + 1]
     if (cur.length === 0 || next.length === 0) continue
     const last = cur[cur.length - 1]
-    if (last.kind !== 'barline' || last.voltaOnly) continue
+    if (last.kind !== 'barline') continue
+    if (last.voltaOnly) {
+      if (last.voltaStart) {
+        cur.pop()
+        next.unshift(last)
+      }
+      continue
+    }
+    const hasVolta = last.voltaStart !== undefined
     const meter = last.comment !== undefined && /p\s*:\s*\d+\s*\/\s*\d+/i.test(last.comment)
-    if (!meter && !last.keyChange) continue
-    const lead: BarlineToken = { kind: 'barline', type: '|/', pos: last.pos, raw: '|/', bareAnnotation: true }
-    if (last.comment !== undefined) lead.comment = last.comment
-    if (last.keyChange !== undefined) lead.keyChange = last.keyChange
-    delete last.comment
-    delete last.keyChange
-    next.unshift(lead)
+    if (!meter && !last.keyChange && !hasVolta) continue
+    if (meter || last.keyChange) {
+      const lead: BarlineToken = { kind: 'barline', type: '|/', pos: last.pos, raw: '|/', bareAnnotation: true }
+      if (last.comment !== undefined) lead.comment = last.comment
+      if (last.keyChange !== undefined) lead.keyChange = last.keyChange
+      delete last.comment
+      delete last.keyChange
+      next.unshift(lead)
+    }
+    if (hasVolta) {
+      const anno: BarlineToken = {
+        kind: 'barline',
+        type: '|',
+        voltaStart: last.voltaStart,
+        voltaOnly: true,
+        pos: last.pos,
+        raw: '[',
+      }
+      delete last.voltaStart
+      next.unshift(anno)
+    }
   }
 }
 
@@ -745,7 +818,7 @@ interface UnitReflow {
 
 /** 重排一个排版单元（含 `{tp}` 的单元单独走这里，歌词按源码切片保 `{tp}` 原文） */
 function reflowUnit(unit: UnitInfo, opts: ReflowOptions, cfg: PageConfig): UnitReflow {
-  const parts = partsOfGroups(unit.groups)
+  const parts = partsOfGroups(unit.groups, cfg.note_size)
   const { starts, measureCount, warnings } = planStartsForParts(parts, opts, cfg)
   closeVoltasInRow(parts, starts)
   repositionSlashEnds(parts, starts)
@@ -824,12 +897,13 @@ function joinLyricSlots(slots: string[]): string {
  * 单元边界补 `|`；两边都是小节线时按合并表并成一根（`|`+`|:` → `|:`、`:|`+`|:` → `:|:`），
  * 不制造空小节。
  */
-function mergedTokensOf(units: UnitInfo[], voice: number): MusicToken[] {
+function mergedTokensOf(units: UnitInfo[], voice: number, keepTp = false): MusicToken[] {
   const merged: MusicToken[] = []
   for (let ui = 0; ui < units.length; ui++) {
     const group = units[ui].groups.find((g) => g.music.voice === voice)
     if (!group) continue
-    const toks = qTokensOf(group)
+    // adj1361（批 6）：keepTp 时保留歌词行注入的 `{tp}`，只给空间模式的需求宽/段层逐拍需求用（与布局同源）
+    const toks = keepTp ? group.music.tokens : qTokensOf(group)
     if (toks.length === 0) continue
     if (merged.length > 0 && !isBoundary(merged[merged.length - 1]) && hasNoteLike(toks)) {
       merged.push(barOf('|'))
@@ -876,7 +950,16 @@ function reflowRun(units: UnitInfo[], opts: ReflowOptions, cfg: PageConfig): Uni
         streams[k].push(...slotsOfLyricLine(group.lyrics[k], slotCount))
       }
     }
-    parts.push({ voice, tokens: merged, segs: splitBars(merged), lyrics: [] })
+    // 输出 Q 行用去 tp 的 merged；需求宽与段层逐拍需求用含 tp 的 mergedInk（与布局同源）
+    const mergedInk = mergedTokensOf(units, voice, true)
+    parts.push({
+      voice,
+      tokens: merged,
+      segs: splitBars(merged),
+      inkSegs: splitBars(mergedInk),
+      lyrics: [],
+      segNeeds: segBeatNeedsOfTokens(mergedInk, cfg.note_size),
+    })
     verseSlots.set(voice, streams)
     voiceNames.set(voice, groups.find((g) => g.music.voiceName)?.music.voiceName)
   }
@@ -985,6 +1068,7 @@ function configOf(source: string, opts: ReflowOptions): PageConfig {
 export function reflowJps(source: string, opts: ReflowOptions = {}): ReflowResult {
   const result = parseJps(source)
   const cfg = configOf(source, opts)
+  setInkGap(cfg.minInkGap ?? 1)
   const units = buildUnits(result)
   const runs = buildRuns(units)
   const runByStart = new Map<number, UnitInfo[]>()

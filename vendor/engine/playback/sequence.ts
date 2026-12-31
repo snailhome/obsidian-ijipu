@@ -28,6 +28,8 @@ import { interludeBeatsOf, interludeExtraBeats } from '../interlude'
 import { noteIdStringOf } from '../ids'
 import { parseKey, pitchToName, isVoltaCloserBarline } from '../layout/index'
 import { graceGroupBeats, gracePerNoteBeats } from '../layout/spaceLayout'
+// adj1361：横向墨迹左右缘统一消费布局同一函数（不再各写一份 inkLeftX ?? x）
+import { horizontalInkOf } from '../layout/ink'
 // adj629d：段层/替谱音符 id 判定（试听"点音符跳过去"要按 id 精确命中事件）
 import { decodeSegmentNoteId, decodeTpNoteId } from '../layout/segments'
 // adj502/adj635：演奏型装饰（波音 / 打音 / 叠音）的时值——纯函数模块，见其文件头的口径与不变式
@@ -1207,7 +1209,7 @@ export function buildPlaySequence(
           m.barIndex === n.barIndex && Math.abs(m.beatPos - nEndBeat) < 1e-6
         for (const m of sorted) {
           if (m === n || m.id.voice !== n.id.voice || !isNextBeat(m)) continue
-          const left = m.inkLeftX ?? m.x
+          const left = horizontalInkOf(m, noteSize).left
           if (nextSameVoiceX === undefined || left < nextSameVoiceX) nextSameVoiceX = left
         }
         /**
