@@ -168,7 +168,7 @@ export const barlineTotalW = (type: BarlineType): number => barlineGeometry(type
  */
 // adj1361：基准仍取 noteSize/4（保持既有谱面观感，默认 18 号字 = 4.5px），
 // 只叠加「最小墨迹间隙」相对默认 1px 的增量 ⇒ 调大 minInkGap 时同步变疏，同一个开关控制。
-// 2026-12-30 用户口径：最小墨迹间隙范围 0~5px、默认 1px、步进 0.2px。
+// 2026-12-30 用户口径：最小墨迹间隙范围 0~5px、默认 1px、步进 0.2px；2027-01-01 曾改默认 0.2px，当日又改回 1px。
 export const barlinePad = (noteSize: number): number => noteSize / 4 + (inkGapPx() - INK_GAP_DEFAULT)
 /** 跳房子线距小节线上端间距（px；adj73：比线下方元素最高点（小节线上端）高 8px） */
 export const VOLTA_BAR_GAP = 8
@@ -448,7 +448,7 @@ export const BRACKET_PAD = 5
 /**
  * 相邻元素**墨迹间隙**（px）——水平疏密度的**唯一可调常量**（adj1361）。
  * 布局的最小需求宽 = 墨迹 + INK_GAP，富余宽再按拍分配；想调密/调疏只改这一个值。
- * 2026-12-30 用户口径：最小值 0、默认 1、步进 0.2、最大值 5。
+ * 2026-12-30 用户口径：最小值 0、默认 1、步进 0.2、最大值 5；2027-01-01 曾改默认 0.2，当日又改回 1。
  */
 /** 最小墨迹间隙的取值范围 / 默认值 / 步进（用户 2026-12-30 口径；设置校验与 UI 都引用这一份） */
 export const INK_GAP_MIN = 0

@@ -1,3 +1,17 @@
+# 爱记谱 iJipu 0.54.2
+
+> **跟随版（嵌入版 iJipu 0.92.0，引擎 0.52.0）**（PATCH）：字体墨迹只算数字真实墨迹、节奏音 X 单独占宽，最小墨迹间隙默认恢复 1px，工作台过滤按文件名正序；插件自身代码不变，变化在嵌入版产物与引擎快照。
+
+## 变更
+
+- **嵌入版 iJipu 0.92.0**（含 `adj1361` 后续）：修复默认字体下部分谱面（如《月亮啊你莫走》）多出一行折行的问题——去掉数字槽宽里的节奏音 X 与每侧安全余量，槽宽只在真实数字墨迹与 0.62em 间取大；节奏音 X 超出部分单独占宽；最小墨迹间隙默认值按用户要求恢复 1px；工作台打开目录过滤结果按文件名正序（中文按拼音、数字按数值）。
+- **引擎同步 0.52.0**：插件预览用的引擎跟着应用升级，`vendor/engine` 93 个文件与源逐字节一致。
+
+### English
+
+- **Embedded iJipu is now 0.92.0** (`adj1361` follow-up): fixes extra wrapping in some scores under the default font (e.g. 月亮啊你莫走) by excluding the rhythm glyph `X` and the raster-safety margin from the digit slot; the `X` overhang gets its own width; the default minimum ink gap is restored to 1px at the user's request; workspace folder filtering sorts hits by filename (pinyin for Chinese, numeric for digits).
+- **Engine synced to 0.52.0**: the preview engine follows the app; `vendor/engine` matches all 93 source files byte for byte.
+
 # 爱记谱 iJipu 0.54.1
 
 > **跟随版（嵌入版 iJipu 0.91.2，引擎 0.51.1）**（PATCH）：嵌入版升到 0.91.2，带上谱面元素按真实字体墨迹排开、多声部上下对齐、播放色块按实测墨迹、试听停止再播、共享音色库目录等改进；插件自身代码与 0.54.0 相同，变化在嵌入版产物与引擎快照。

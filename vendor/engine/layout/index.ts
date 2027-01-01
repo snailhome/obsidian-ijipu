@@ -30,14 +30,14 @@ import type {
   ScorePageMeta,
   VoiceBlock,
 } from '../types'
-import { DIGIT_HEIGHT_RATIO, TEXT_INK_RASTER_SAFETY, LAYER_GAP, SLUR_W, octaveTopY, octaveDotY, INK_GAP, setInkGap, noteScaleOf, VOLTA_BAR_GAP, VOLTA_RAISE, DYN_HALF_H, barlinePad, barlineTotalW, DOT_AFTER_DIGIT_GAP, DOT_R, DOT_R_DOT, SEGMENT_ROW_GAP_DEFAULT, SEGMENT_LAYER_YSCALE, SEGMENT_LAYER_CLEARANCE, SEGMENT_BRACE_ASPECT, SEGMENT_BRACE_MIN_W, NOTE_BASELINE_RATIO, digitBottomY, beamBottomY, lowDotY, TP_BRACKET_GAP, slurApexY, VOLTA_INK_GAP, digitInkW, barNumberGapNeed, lyricCommentFontSize, lyricCommentWidth, LYRIC_COMMENT_GAP, markReserveRatio, type AccidentalInkMetrics, BAR_NUMBER_BOTTOM_GAP, barNumberBoxH, barNumberBoxW, barDownMarkInk, barDownMarkSpan, hasBarDownMark } from './spacing'
+import { DIGIT_HEIGHT_RATIO, TEXT_INK_RASTER_SAFETY, LAYER_GAP, SLUR_W, octaveTopY, octaveDotY, INK_GAP, INK_GAP_DEFAULT, setInkGap, noteScaleOf, VOLTA_BAR_GAP, VOLTA_RAISE, DYN_HALF_H, barlinePad, barlineTotalW, DOT_AFTER_DIGIT_GAP, DOT_R, DOT_R_DOT, SEGMENT_ROW_GAP_DEFAULT, SEGMENT_LAYER_YSCALE, SEGMENT_LAYER_CLEARANCE, SEGMENT_BRACE_ASPECT, SEGMENT_BRACE_MIN_W, NOTE_BASELINE_RATIO, digitBottomY, beamBottomY, lowDotY, TP_BRACKET_GAP, slurApexY, VOLTA_INK_GAP, digitInkW, barNumberGapNeed, lyricCommentFontSize, lyricCommentWidth, LYRIC_COMMENT_GAP, markReserveRatio, type AccidentalInkMetrics, BAR_NUMBER_BOTTOM_GAP, barNumberBoxH, barNumberBoxW, barDownMarkInk, barDownMarkSpan, hasBarDownMark } from './spacing'
 // adj1323：按小节切分与“真实小节数”的唯一口径（解析期归一化 / 排版 / 播放共用）
 import { splitBars, countMeasures, type BarSeg } from '../parser/bars'
 // adj284：空间优先布局的度量（本体宽 / 时值拆分 / 非时值元素间距）
 import { splitNoteDur, noteBodyW, augBodyW, dotBodyW, accidentalBodyW, accidentalGeometry, accidentalGlyphOf, markBodyW, digitSlotW, hxBodyW, graceAtTail, graceSlotLayout, nonDurGap, slideExtraW, braceInkRightOffset, BRACE_LINE_DX } from './spaceLayout'
 import { hairpinEvents, resolveHairpins, type DynEvent, type NoteAnchors } from './hairpins'
 import { noteInkRightX, noteTailInkRightX, noteHasInkTail } from './ink'
-import { fontDigitBody, inkDigitLead, makeInkMetrics, setInkMetrics, getInkMetrics, type TextInkMeasure, type TextInkRatio } from './fontInk'
+import { fontDigitBody, inkDigitLead, rhythmOverhangOf, makeInkMetrics, setInkMetrics, getInkMetrics, type TextInkMeasure, type TextInkRatio } from './fontInk'
 export type { InkMetrics, TextInkMeasure, TextInkRatio } from './fontInk'
 // adj1361：行宽统一预算（真实墨迹宽 + 最小间隙；断行/放置/末行对齐共用）
 import { inkGap, inkItemMin, planInkRow } from './budget'
@@ -187,12 +187,14 @@ const BPW_NATURAL = 14
  * 槽宽 ≥ 真实数字墨迹；加上 INK_GAP 后保证相邻元素墨迹至少留出该间隙（富余再均分）。
  */
 // adj1361：坐标最终落 0.1px 网格（r1）；预算必须同口径向上取整。
-// 真实数字墨迹宽 = `digitSlotW = 0.62em + (INK_GAP − 1)`（见 spaceLayout.ts），
-// 因此硬下限 = 墨迹 + 最小间隙 = `0.62em + 2×INK_GAP − 1`；
+// 硬下限 = true 槽宽（`digitSlotW`，≥ `fontDigitBody`，不随间隙缩到墨迹以下）+ 最小间隙 + 0.1 取整余量；
 // 旧式只写 `+ INK_GAP` 在 gap=2 时算出 10.1，实际墨迹 9.06 ⇒ 净距只剩 1.94（成片 0.06 违例）。
 // adj1361 批 7：槽体宽改读 `fontDigitBody`（有字体实测时 = max(0.62em, maxLeft+maxRight)），
 // 需求宽、断行与放置同源；无实测时仍是 0.62em，与旧值一致。
-const minNoteW = (noteSize: number, extra = 0) => gridCeil10(fontDigitBody(noteSize) + 2 * INK_GAP - 1 + 0.1 + extra)
+// 2027-01-01：槽体宽只含数字真实墨迹（安全余量只归色块边界；节奏音 X 的右伸按 rhythmOverhang 单独占宽）。
+// 2026-12-31 用户曾把默认改为 0.2px（2027-01-01 当日又改回默认 1px），原式 `0.62em + 2×INK_GAP − 1` 会算到
+// 0.62em−0.6 以下（小于数字墨迹）⇒ 每拍需求不足、替谱 16 分重叠；改为「槽宽 + INK_GAP」，间隙 ≤1 时槽宽保持槽体宽。
+const minNoteW = (noteSize: number, extra = 0) => gridCeil10(Math.max(fontDigitBody(noteSize), digitSlotW(noteSize)) + INK_GAP + 0.1 + extra)
 /** 数字槽半宽（0.31×noteSize，歌词/高低音点对齐基准） */
 const halfDigitW = (noteSize: number) => noteSize * 0.31
 /**
@@ -228,15 +230,18 @@ function graceTailW(t: Extract<MusicToken, { kind: 'note' }> | undefined, noteSi
  * adj396：这里只关心**总宽**（行宽/拍宽的最小需求），inline/tail 拆分不影响合计。
  */
 function noteExtraW(
-  t: Extract<MusicToken, { kind: 'note' }> | undefined,
+  t: MusicToken | undefined,
   noteSize: number,
   ink?: AccidentalInkMetrics,
 ): number {
   // adj1361：滑音（&shy/&xhy）墨迹右伸量也是本体占宽，最小需求必须含它（此前只算倚音+变音）
+  // 2027-01-01：节奏音 X（kind === 'rhythm'）的墨迹右伸超出数字槽体宽，只给它单独占宽；
+  // 不进所有数字的槽体宽（否则默认字体下每个数字被撑宽而折行，见 fontInk.ts 文件头）。
+  if (t && t.kind === 'rhythm') return rhythmOverhangOf(noteSize)
   return (
-    (t ? graceGroupW(t, noteSize) : 0) +
-    (t && t.accidental ? accidentalBodyW(noteSize, t.accidental, ink) : 0) +
-    (t ? slideWOf(t, noteSize) : 0)
+    (t && t.kind === 'note' ? graceGroupW(t, noteSize) : 0) +
+    (t && t.kind === 'note' && t.accidental ? accidentalBodyW(noteSize, t.accidental, ink) : 0) +
+    (t && t.kind === 'note' ? slideWOf(t, noteSize) : 0)
   )
 }
 /**
@@ -247,7 +252,7 @@ function noteExtraW(
  * 空间优先路径自己按 dotBodyW 记账，不走这个函数，避免重复计宽。
  */
 function durationNoteExtraW(
-  t: Extract<MusicToken, { kind: 'note' }> | undefined,
+  t: MusicToken | undefined,
   noteSize: number,
   ink?: AccidentalInkMetrics,
 ): number {
@@ -333,7 +338,7 @@ function segBeatMap(seg: BarSeg, noteSize = 18, ink?: AccidentalInkMetrics): Map
       // adj217/218：近整数归整（浮点累加 4.9999… 归并拍边界）
       const nearInt0 = Math.abs(beat - Math.round(beat)) < 1e-3
       const b0 = nearInt0 ? Math.round(beat) : Math.floor(beat + 1e-9)
-      const extra = t.kind === 'note' ? durationNoteExtraW(t, noteSize, ink) : 0
+      const extra = t.kind === 'note' || t.kind === 'rhythm' ? durationNoteExtraW(t, noteSize, ink) : 0
       // adj1361：长音按拍拆成多段，每拍只记本拍那一小段的时长（与 placeMusicRow 的
       // beatsInfo 逐拍拆分同口径）。此前长音只在起始拍记一次 `{minDur: 4}` ⇒ 4 拍长音
       // 的 need 只算 1 拍（14px），断行严重低估整行宽度，把 5~9 小节塞进一行后整行右溢。
@@ -1129,7 +1134,7 @@ export function segBeatNeedsOfTokens(
       const b = s.type === 'dsb' ? s.startBeat + beat : s.startBeat + (Math.abs(beat - Math.round(beat)) < 1e-3 ? Math.round(beat) : Math.floor(beat + 1e-9))
       const e = out.get(b) ?? { minDur: Infinity, extra: 0, sumAll: 0 }
       e.minDur = Math.min(e.minDur, d)
-      if (t.kind === 'note') e.extra = Math.max(e.extra, noteExtraW(t, noteSize, ink))
+      if (t.kind === 'note' || t.kind === 'rhythm') e.extra = Math.max(e.extra, noteExtraW(t, noteSize, ink))
       /**
        * adj1361（用户拍板 B）：`bz` 的拍宽不再按"最密音的速率 × 整拍"放大，
        * 改成**这一拍实际各音最小占宽之和**（`3/. 2//` 这类附点+短音混合拍因此不再虚高）。
@@ -1138,7 +1143,7 @@ export function segBeatNeedsOfTokens(
       const dotCount = t.kind === 'note' || t.kind === 'rest' ? (t.dots ?? 0) : 0
       if (s.type === 'bz') {
         const dotNeed = dotCount > 0 ? DOT_AFTER_DIGIT_GAP(noteSize) + dotBodyW(noteSize) * dotCount : 0
-        e.sumAll = (e.sumAll ?? 0) + minNoteW(noteSize, t.kind === 'note' ? noteExtraW(t, noteSize, ink) : 0) + dotNeed
+        e.sumAll = (e.sumAll ?? 0) + minNoteW(noteSize, t.kind === 'note' || t.kind === 'rhythm' ? noteExtraW(t, noteSize, ink) : 0) + dotNeed
         // 附点音在本拍内结束（后面还有同拍音）才触发“按最小宽顺序重排”
         // 注意用段内本地拍位（`beat`）的小数部分；`b` 是含 `s.startBeat` 的全局拍号，
         // 拿 `beat - b` 会把小数部分算成负数、把所有附点拍都误判成混合拍。
@@ -1557,7 +1562,7 @@ export function layoutScore(
   enabledInstrumentRefs?: string[],
 ): ScoreLayout {
   // adj1361：谱面设置里的「最小墨迹间隙」在排版入口统一生效（越界钳制在 setInkGap 内）
-  setInkGap(config.minInkGap ?? 1)
+  setInkGap(config.minInkGap ?? INK_GAP_DEFAULT)
   // adj1361 批 7：真字体墨迹回灌——入口按本次字体族建实测度量（同族只量一次），
   // 布局的槽体宽（digitSlotW/minNoteW）与末尾 refine 共用这一份；无 textInk 时为 undefined（常量口径）。
   setInkMetrics(makeInkMetrics(fontMeta?.textInk, noteFontFamily(config.shuzi_font)))
@@ -2132,7 +2137,8 @@ export function layoutScore(
             rem -= piece
           }
           // adj106：倚音占位记到音符起始拍（该拍分配更宽，避免倚音与相邻音符重叠）
-          if (t.kind === 'note') {
+          // 2027-01-01：节奏音 X 的右伸（rhythmOverhang）同样记入起始拍
+          if (t.kind === 'note' || t.kind === 'rhythm') {
             const p0 = Math.floor(fgBeat + 1e-9)
             if (beatsInfo[p0]) beatsInfo[p0].extra = Math.max(beatsInfo[p0].extra, durationNoteExtraW(t, m.noteSize, accInk))
           }
@@ -2354,7 +2360,8 @@ export function layoutScore(
             rem -= piece
           }
           // adj106：倚音占位记到音符起始拍（该拍分配更宽，避免倚音与相邻音符重叠）
-          if (t.kind === 'note') {
+          // 2027-01-01：节奏音 X 的右伸（rhythmOverhang）同样记入起始拍
+          if (t.kind === 'note' || t.kind === 'rhythm') {
             const p0 = Math.floor(gBeat + 1e-9)
             if (beatsInfo[p0]) {
               beatsInfo[p0].extra = Math.max(beatsInfo[p0].extra, durationNoteExtraW(t, m.noteSize, accInk))
@@ -3086,7 +3093,8 @@ export function layoutScore(
               augDur: s.augDur,
               dotDur: s.dotDur,
               hasDot: t.dots > 0,
-              noteBodyW: noteBodyW(m.noteSize, grW) + accW + slideW,
+              // 2027-01-01：节奏音 X 墨迹比数字槽宽（0.70em），右伸单独给 X 占宽；普通数字不受影响。
+              noteBodyW: noteBodyW(m.noteSize, grW) + accW + slideW + (t.kind === 'rhythm' ? rhythmOverhangOf(m.noteSize) : 0),
               dotBodyW: t.dots > 0 ? dotBodyW(m.noteSize) * t.dots : 0,
               grTailW,
               accW,
@@ -3512,7 +3520,7 @@ export function layoutScore(
           if (t.kind !== 'note' && t.kind !== 'rest' && t.kind !== 'rhythm') continue
           const d = tokenDuration(t)
           const b = s.startBeat + (Math.abs(beat - Math.round(beat)) < 1e-3 ? Math.round(beat) : Math.floor(beat + 1e-9))
-          const w = minNoteW(m.noteSize, t.kind === 'note' ? noteExtraW(t, m.noteSize, accInk) : 0)
+          const w = minNoteW(m.noteSize, t.kind === 'note' || t.kind === 'rhythm' ? noteExtraW(t, m.noteSize, accInk) : 0)
           tpBeatSum.set(b, (tpBeatSum.get(b) ?? 0) + w)
           beat += d
         }
@@ -4756,7 +4764,7 @@ export function layoutScore(
               let rem = dur
               // adj479：滑音墨迹右伸量并进本体宽（无时值但有占宽的元素）
               // adj1361：noteExtraW 已含滑音，此处不再重复加 slideWOf
-              const extra = t.kind === 'note' ? durationNoteExtraW(t, m.noteSize, accInk) : 0
+              const extra = t.kind === 'note' || t.kind === 'rhythm' ? durationNoteExtraW(t, m.noteSize, accInk) : 0
               while (rem > 1e-9) {
                 const nearInt = Math.abs(pos - Math.round(pos)) < 1e-3
                 const pp = nearInt ? Math.round(pos) : Math.floor(pos + 1e-9)
@@ -4970,7 +4978,8 @@ export function layoutScore(
               const leftExt = gn && !gn.after ? grW : 0
               space = {
                 // adj479：滑音（&shy/&xhy）墨迹右伸量计入本体宽——附点段随之右移、色块覆盖到图形
-                noteBodyW: noteBodyW(m.noteSize, grW) + accW + slideWOf(t, m.noteSize),
+                // 2027-01-01：节奏音 X 的右伸单独占宽（普通数字槽体只含数字真实墨迹）。
+                noteBodyW: noteBodyW(m.noteSize, grW) + accW + slideWOf(t, m.noteSize) + (t.kind === 'rhythm' ? rhythmOverhangOf(m.noteSize) : 0),
                 dotBodyW: t.dots > 0 ? dotBodyW(m.noteSize) * t.dots : 0,
                 accW,
                 leftExt,
@@ -7236,7 +7245,7 @@ function placeSegmentOverlays(
           const arr = groups.get(gb)
           // adj1361：替谱音的最小宽按“墨迹 + 最小间隙”且计入倚音/变音/滑音右伸，
           // 否则单尾音或带附加墨迹的 16 分仍会贴住前音。
-          const extra = t.kind === 'note' ? noteExtraW(t, ns) : 0
+          const extra = t.kind === 'note' || t.kind === 'rhythm' ? noteExtraW(t, ns) : 0
           const spT = splitNoteDur(t)
           // 附点属于数字、占数字之后的墨迹：紧凑槽宽要含「数字→附点」与附点后各一个最小间隙，
           // 否则附点右侧余量小于左侧，会被密时居中规则拉离数字（adj982）。
@@ -7400,7 +7409,7 @@ function placeSegmentOverlays(
           const d = tokenDuration(t)
           const sp0 = splitNoteDur(t)
           if (sp0.augCount > 0) hasAug = true
-          const extra = t.kind === 'note' ? noteExtraW(t, ns) : 0
+          const extra = t.kind === 'note' || t.kind === 'rhythm' ? noteExtraW(t, ns) : 0
           // 附点占宽与 segBeatNeedsOf 的 sumMin 同口径（数字右缘到附点的固定间隙 + 附点本体）；
           // 休止符的附点同样占位，漏掉会把 `0/. 5//` 的 5// 挤到 0 间隙。
           const dotW = sp0.dotDur > 0 ? DOT_AFTER_DIGIT_GAP(ns) + dotBodyW(ns) * Math.max(1, t.dots) : 0

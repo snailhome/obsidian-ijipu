@@ -27,7 +27,7 @@ import { parseJps } from '../parser/parser'
 import { splitBars, countMeasures } from '../parser/bars'
 import { joinBarlineTokens } from '../parser/barlineJoin'
 import { computeSegments } from '../layout/segments'
-import { setInkGap } from '../layout/spacing'
+import { INK_GAP_DEFAULT, setInkGap } from '../layout/spacing'
 // 用户 2026-11-26（E-2026-615）：重排也是“格式化”——它从 token 重新拼源码，
 // 渐强 `<+++`/连音线 `)` 会被按 token 原顺序拼回 `6--- <+++` / `7-- )`。
 // 这里复用编辑器的同一套规范化，保证**重排与逐行格式化输出一致**。
@@ -1068,7 +1068,7 @@ function configOf(source: string, opts: ReflowOptions): PageConfig {
 export function reflowJps(source: string, opts: ReflowOptions = {}): ReflowResult {
   const result = parseJps(source)
   const cfg = configOf(source, opts)
-  setInkGap(cfg.minInkGap ?? 1)
+  setInkGap(cfg.minInkGap ?? INK_GAP_DEFAULT)
   const units = buildUnits(result)
   const runs = buildRuns(units)
   const runByStart = new Map<number, UnitInfo[]>()
